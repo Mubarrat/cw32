@@ -1,0 +1,9 @@
+{
+	"C_Cpp.intelliSenseEngine": "disabled",
+	"clangd.arguments": [
+		"--compile-commands-dir=${workspaceFolder}/build/windows-clang",
+		"--query-driver=**/clang-cl.exe",
+		"--log=verbose"
+	],
+	"git.alwaysSignOff": true
+}

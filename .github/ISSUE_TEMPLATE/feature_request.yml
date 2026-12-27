@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose an API, subsystem, or architectural improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Explain how the proposal fits the project's zero-SDK-header, low-overhead,
+        compile-time-first, source-only principles. Identify whether it is a new
+        capability or completion of an existing roadmap item.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: ABI, allocation, compile-time, and dependency implications
+      description: State what the proposal costs and how it will be validated.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

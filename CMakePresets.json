@@ -1,0 +1,84 @@
+{
+	"version": 6,
+	"cmakeMinimumRequired": {
+		"major": 3,
+		"minor": 25,
+		"patch": 0
+	},
+	"configurePresets": [
+		{
+			"name": "windows-clang",
+			"displayName": "Windows (Clang-cl)",
+			"description": "Windows-only configuration using Clang in MSVC-compatible mode",
+			"generator": "Ninja",
+			"binaryDir": "${sourceDir}/build/windows-clang",
+			"condition": {
+				"type": "equals",
+				"lhs": "${hostSystemName}",
+				"rhs": "Windows"
+			},
+			"cacheVariables": {
+				"CMAKE_CXX_COMPILER": "clang-cl"
+			}
+		},
+		{
+			"name": "windows-clang-tests",
+			"displayName": "Windows (Clang-cl + Tests)",
+			"description": "Windows configuration with tests enabled",
+			"inherits": "windows-clang",
+			"binaryDir": "${sourceDir}/build/windows-clang-tests",
+			"cacheVariables": {
+				"CW32_BUILD_TESTS": "ON"
+			}
+		},
+		{
+			"name": "windows-sdk",
+			"displayName": "Windows (Clang-cl + SDK)",
+			"description": "Windows configuration with Windows SDK header inventory",
+			"inherits": "windows-clang",
+			"binaryDir": "${sourceDir}/build/windows-sdk",
+			"cacheVariables": {
+				"CW32_SDK_INCLUDE_DIR": "C:/Program Files (x86)/Windows Kits/10/Include/10.0.22620.0/ucrt"
+			}
+		},
+		{
+			"name": "windows-clang-check-headers",
+			"displayName": "Windows (Clang-cl + Header Checks)",
+			"description": "Configure public header checks",
+			"inherits": "windows-clang",
+			"binaryDir": "${sourceDir}/build/windows-clang-check-headers"
+		},
+		{
+			"name": "windows-clang-sdk-inventory",
+			"displayName": "Windows (Clang-cl + SDK Inventory)",
+			"description": "Configure Windows SDK header inventory",
+			"inherits": "windows-clang",
+			"binaryDir": "${sourceDir}/build/windows-clang-sdk-inventory",
+			"cacheVariables": {
+				"CW32_SDK_INCLUDE_DIR": "C:/Program Files (x86)/Windows Kits/10/Include/10.0.22620.0/ucrt"
+			}
+		}
+	],
+	"buildPresets": [
+		{
+			"name": "windows-clang",
+			"configurePreset": "windows-clang"
+		},
+		{
+			"name": "windows-clang-tests",
+			"configurePreset": "windows-clang-tests"
+		},
+		{
+			"name": "windows-sdk",
+			"configurePreset": "windows-sdk"
+		},
+		{
+			"name": "windows-clang-check-headers",
+			"configurePreset": "windows-clang-check-headers"
+		},
+		{
+			"name": "windows-clang-sdk-inventory",
+			"configurePreset": "windows-clang-sdk-inventory"
+		}
+	]
+}

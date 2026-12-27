@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a reproducible defect in cw32.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check whether the behavior is implemented in the current revision.
+        Do not report security vulnerabilities here; see SECURITY.md.
+  - type: input
+    id: commit
+    attributes:
+      label: Commit hash
+      description: Exact cw32 commit or release tested.
+      placeholder: 40-character commit hash
+    validations:
+      required: true
+  - type: input
+    id: compiler
+    attributes:
+      label: clang-cl version
+      placeholder: clang-cl --version
+    validations:
+      required: true
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: Target architecture
+      options:
+        - x86
+        - x64
+        - ARM64
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows version and build
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include the smallest source/build/run sequence that reproduces the issue.
+      render: cpp
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Build output, diagnostics, or assembly evidence
+      render: text
