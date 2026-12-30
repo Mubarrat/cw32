@@ -191,7 +191,7 @@ namespace cw32
 
 	inline BOOL IWnd::Show(INT command) noexcept
 	{
-		if (!IsVirtual()) return AsHwnd()->ShowWindow(command);
+		if (!IsVirtual()) return AsHwnd()->Show(command);
 		auto* vw = AsVirtual();
 		if (vw->promotedHwnd) return reinterpret_cast<IWnd*>(vw->promotedHwnd)->Show(command);
 		if (command == 0) vw->style &= ~ws_visible; else vw->style |= ws_visible;
@@ -222,7 +222,7 @@ namespace cw32
 	inline BOOL IWnd::GetRect(RECT* rect) noexcept
 	{
 		if (!rect) return 0;
-		if (!IsVirtual()) return AsHwnd()->GetWindowRect(rect);
+		if (!IsVirtual()) return AsHwnd()->GetRect(rect);
 		auto* vw = AsVirtual();
 		if (vw->promotedHwnd) return reinterpret_cast<IWnd*>(vw->promotedHwnd)->GetRect(rect);
 		*rect = vw->bounds; return 1;
@@ -273,7 +273,7 @@ namespace cw32
 	}
 	inline BOOL IWnd::PostMessageW(UINT message, WPARAM wp, LPARAM lp) noexcept
 	{
-		if (!IsVirtual()) return AsHwnd()->PostMessageW(message, wp, lp);
+		if (!IsVirtual()) return AsHwnd()->PostMessage(message, wp, lp);
 		auto* vw = AsVirtual();
 		if (vw->promotedHwnd) return reinterpret_cast<IWnd*>(vw->promotedHwnd)->PostMessageW(message, wp, lp);
 		if (!vw->proc) return 0;
