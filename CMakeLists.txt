@@ -42,6 +42,14 @@ if(CW32_BUILD_TESTS)
 	add_executable(cw32_private_object_tests tests/private-object.cpp)
 	target_link_libraries(cw32_private_object_tests PRIVATE cw32::cw32)
 	add_test(NAME cw32_private_object_tests COMMAND cw32_private_object_tests)
+
+	add_executable(cw32_test_virtual_wnd tests/test_virtual_wnd.cpp)
+	target_link_libraries(cw32_test_virtual_wnd PRIVATE cw32::cw32)
+	add_test(NAME cw32_test_virtual_wnd COMMAND cw32_test_virtual_wnd)
+
+	add_executable(cw32_window_engine_tests tests/window-engine.cpp)
+	target_link_libraries(cw32_window_engine_tests PRIVATE cw32::cw32)
+	add_test(NAME cw32_window_engine_tests COMMAND cw32_window_engine_tests)
 endif()
 
 include(GNUInstallDirs)

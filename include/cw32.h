@@ -16,6 +16,9 @@
 #include "shell32/shell.h"
 #include "shlwapi/path.h"
 #include "ole32/com.h"
-#include "comctl32/common_controls.h"
 #include "dwmapi/dwm.h"
 #include "ws2_32/socket.h"
+
+#include "window.h"
+
+#include "cw32/wnd.h"

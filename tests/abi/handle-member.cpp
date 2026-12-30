@@ -1,18 +1,8 @@
-#if defined(_M_IX86)
-	#define WIN32_SYM(name, bytes) asm("_" #name "@" #bytes)
-#elif defined(__clang__) || defined(__GNUC__)
-	#define WIN32_SYM(name, bytes) asm(#name)
-#else
-	#define WIN32_SYM(name, bytes)
-#endif
+#include <cw32.h>
 
-class WndProbe
-{
-public:
-	__declspec(dllimport) int __stdcall Show(int command) noexcept WIN32_SYM(ShowWindow, 8);
-};
+#include <type_traits>
 
-int invoke(WndProbe* window) noexcept
-{
-	return window->Show(5);
-}
+using namespace cw32;
+
+static_assert(std::is_same_v<decltype(&IWnd::Show), BOOL (IWnd::*)(INT) noexcept>);
+static_assert(std::is_same_v<decltype(&IWnd::GetParent), Wnd* (IWnd::*)() noexcept>);

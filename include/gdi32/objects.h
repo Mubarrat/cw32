@@ -1,7 +1,6 @@
 #pragma once
 #include "device_context.h"
 #include "../import.h"
-#pragma comment(lib, "gdi32.lib")
 
 namespace cw32
 {

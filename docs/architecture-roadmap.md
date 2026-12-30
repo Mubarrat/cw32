@@ -174,10 +174,21 @@ platform operations allocation-free.
 
 ### Phase 2 — Unified window and virtual-window engine
 
-- Implement and validate `WndImpl` and `RedirectWndImpl`.
-- Implement `VirtualWnd`, promotion/demotion, and ancestor/subtree invariants.
-- Implement the `IWnd&` facade and `MsgTraits` dispatch.
-- Implement parent-driven `OnChild` routing and preview/bubble events.
+Initial foundation implemented (see [`window-engine.md`](window-engine.md)):
+
+- Tagged virtual handle helpers and 64-byte-aligned `VirtualWnd` node.
+- Caller-backed monotonic arena and virtual parent/child/sibling links.
+- Policy-driven promotion/demotion hooks; native ancestor/subtree invariants
+  are not yet implemented by the library.
+- Empty `IWnd` facade and empty CRTP `WndImpl` / `RedirectWndImpl` bases.
+- Explicit-ID compile-time message dispatch.
+- Stack-buffer preview/bubble route traversal and compile-time child-handler
+  detection helpers.
+
+Still outstanding: native class registration, window-procedure thunk,
+`WndClassMeta<Self>`, native extra-byte storage/downcasting, full native
+promotion/demotion, actual SDK message traits, notification decoding, and
+Windows runtime validation.
 
 ### Phase 3 — Layout, reactivity, and controls
 

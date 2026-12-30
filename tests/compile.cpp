@@ -17,8 +17,6 @@ static_assert(sizeof(RECT) == 16);
 static_assert(sizeof(GUID) == 16);
 
 // C++ facade names are intentionally independent from native export names.
-static_assert(std::is_same_v<decltype(&Wnd::Show), BOOL (Wnd::*)(INT) noexcept>);
-static_assert(std::is_same_v<decltype(&Wnd::GetParent), Wnd* (Wnd::*)() noexcept>);
 static_assert(std::is_same_v<decltype(&Wnd::Find), Wnd* (*)(const WCHAR*, const WCHAR*) noexcept>);
 static_assert(std::is_same_v<decltype(&Process::GetId), DWORD (Process::*)() noexcept>);
 static_assert(std::is_same_v<decltype(&RegistryKey::Open), LONG (RegistryKey::*)(const WCHAR*, DWORD, ACCESS_MASK, RegistryKey**) noexcept>);

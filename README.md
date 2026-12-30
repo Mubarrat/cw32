@@ -42,7 +42,7 @@ method on `Wnd`.
 
 ## C++ names and native export names
 
-Facade methods use concise C++ names; the imported Windows export name is stored separately in each declaration. For example, `Wnd::Show` imports the native `ShowWindow`, `Wnd::GetRect` imports `GetWindowRect`, and `Wnd::GetParent` imports `GetParent`. This separation also applies to other facades: `RegistryKey::Open` imports `RegOpenKeyExW`, `Process::GetId` imports `GetProcessId`, and `DeviceContext::GetCaps` imports `GetDeviceCaps`. The native spelling is retained for symbol decoration and ABI auditing.
+Facade methods use concise C++ names; the imported Windows export name is stored separately in each declaration. For example, the representation-independent `IWnd::Show` operation dispatches to the native `ShowWindow` import for real handles, while `IWnd::GetRect` and `IWnd::GetParent` similarly dispatch to `GetWindowRect` and `GetParent`. Native-only operations remain on `Wnd`; virtual/native-neutral operations are exposed through `IWnd`. This separation also applies to other facades: `RegistryKey::Open` imports `RegOpenKeyExW`, `Process::GetId` imports `GetProcessId`, and `DeviceContext::GetCaps` imports `GetDeviceCaps`. The native spelling is retained for symbol decoration and ABI auditing.
 
 ## API placement
 
@@ -65,6 +65,16 @@ The same object techniques are available without the Windows COM ABI through
 private subsystem interfaces. Those interfaces use type keys and `IObject`,
 not GUIDs or `IUnknown`. See [`docs/com-model.md`](docs/com-model.md) for
 examples, constraints, and cross-module identity considerations.
+
+## Window-engine foundation
+
+The first Phase 2 foundation is available through `<window.h>` and the
+`<cw32.h>` umbrella: tagged virtual-window handles, caller-backed arena
+storage, virtual tree links, policy-driven promotion/demotion hooks, CRTP
+message dispatch, and stack-buffer preview/bubble route traversal. These are
+foundational mechanisms, not yet a complete HWND/VirtualWnd runtime. See
+[`docs/window-engine.md`](docs/window-engine.md) for implemented behavior and
+remaining native integration work.
 
 ## ABI limitation
 

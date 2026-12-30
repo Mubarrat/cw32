@@ -57,6 +57,8 @@ namespace cw32
 
 	class BaseHandle;
 	class Wnd;
+	struct IWnd;
+	struct VirtualWnd;
 	class Instance;
 	class Module;
 	class KernelObject;
@@ -145,12 +147,12 @@ namespace cw32
 	};
 	struct PAINTSTRUCT
 	{
-		DeviceContext* dc;
-		BOOL erase;
-		RECT paint;
-		BOOL restore;
-		BOOL incrementalUpdate;
-		BYTE reserved[32];
+		union { DeviceContext* hdc; DeviceContext* dc; };
+		union { BOOL fErase; BOOL erase; };
+		union { RECT rcPaint; RECT paint; };
+		union { BOOL fRestore; BOOL restore; };
+		union { BOOL fIncUpdate; BOOL incrementalUpdate; };
+		BYTE rgbReserved[32];
 	};
 	struct CREATESTRUCTW
 	{

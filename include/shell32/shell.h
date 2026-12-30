@@ -1,7 +1,6 @@
 #pragma once
 #include "../handles.h"
 #include "../import.h"
-#pragma comment(lib, "shell32.lib")
 
 namespace cw32
 {
