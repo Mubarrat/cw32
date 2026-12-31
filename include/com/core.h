@@ -90,11 +90,19 @@ namespace cw32::object
 		template<class Interface>
 		bool query_one(const void* key, void** result) noexcept
 		{
+			static_assert(std::is_base_of_v<IObject, Interface>, "All interfaces must derive from IObject.");
 			if (key != interface_key<Interface>())
 				return false;
 			*result = static_cast<Interface*>(static_cast<Derived*>(this));
-			static_cast<Derived*>(this)->AddRef();
+			canonical_object()->AddRef();
 			return true;
+		}
+
+	protected:
+		[[nodiscard]] IObject* canonical_object() noexcept
+		{
+			static_assert(std::is_base_of_v<Implement, Derived>, "Derived must inherit from Implement<Derived, ...>.");
+			return static_cast<IObject*>(static_cast<first_interface*>(static_cast<Derived*>(this)));
 		}
 
 	public:
@@ -106,7 +114,7 @@ namespace cw32::object
 			if (key == interface_key<IObject>())
 			{
 				*result = static_cast<IObject*>(static_cast<first_interface*>(static_cast<Derived*>(this)));
-				static_cast<Derived*>(this)->AddRef();
+				canonical_object()->AddRef();
 				return true;
 			}
 			return query(key, result, std::make_index_sequence<std::tuple_size_v<interfaces>>{});
@@ -148,12 +156,12 @@ namespace cw32::object
 		}
 	};
 
-	struct IWeakReference : virtual IObject
+	struct IWeakReference : IObject
 	{
 		virtual bool Resolve(const void* interfaceKey, void** result) noexcept = 0;
 	};
 
-	struct IWeakReferenceSource : virtual IObject
+	struct IWeakReferenceSource : IObject
 	{
 		virtual bool GetWeakReference(IWeakReference** result) noexcept = 0;
 	};
@@ -211,8 +219,12 @@ namespace cw32::object
 			{
 				if (!result) return false;
 				*result = nullptr;
-				if (key != interface_key<IObject>() && key != interface_key<IWeakReference>()) return false;
-				*result = static_cast<IWeakReference*>(this);
+				if (key == interface_key<IWeakReference>())
+					*result = static_cast<IWeakReference*>(this);
+				else if (key == interface_key<IObject>())
+					*result = static_cast<IObject*>(this);
+				else
+					return false;
 				AddRef();
 				return true;
 			}
@@ -237,16 +249,32 @@ namespace cw32::object
 	}
 
 	template<class Impl>
-	class WeakHeapObject : public Impl, public IWeakReferenceSource
+	class WeakHeapObject final : public Impl
 	{
+		struct WeakSource final : IWeakReferenceSource
+		{
+			WeakHeapObject* owner;
+			explicit WeakSource(WeakHeapObject* owner) noexcept : owner(owner) {}
+			bool QueryInterface(const void* key, void** result) noexcept override { return owner->QueryInterface(key, result); }
+			reference_count AddRef() noexcept override { return owner->AddRef(); }
+			reference_count Release() noexcept override { return owner->Release(); }
+			bool GetWeakReference(IWeakReference** result) noexcept override
+			{
+				if (!result) return false;
+				*result = new (std::nothrow) detail::weak_reference(owner->control_);
+				return *result != nullptr;
+			}
+		};
+
 		detail::weak_control_block* control_;
+		WeakSource weakSource_{this};
 	public:
 		template<class... Args>
-		 explicit WeakHeapObject(Args&&... args) : Impl(std::forward<Args>(args)...), control_(new detail::weak_control_block())
+		explicit WeakHeapObject(Args&&... args) : Impl(std::forward<Args>(args)...), control_(new detail::weak_control_block())
 		{
 			control_->object = this;
 			control_->destroy = [](void* object) noexcept { delete static_cast<WeakHeapObject*>(object); };
-			control_->target.store(static_cast<IObject*>(static_cast<Impl*>(this)), std::memory_order_release);
+			control_->target.store(Impl::canonical_object(), std::memory_order_release);
 		}
 		bool QueryInterface(const void* key, void** result) noexcept override
 		{
@@ -254,7 +282,7 @@ namespace cw32::object
 			*result = nullptr;
 			if (key == interface_key<IWeakReferenceSource>())
 			{
-				*result = static_cast<IWeakReferenceSource*>(this);
+				*result = static_cast<IWeakReferenceSource*>(&weakSource_);
 				AddRef();
 				return true;
 			}
@@ -263,12 +291,6 @@ namespace cw32::object
 		reference_count AddRef() noexcept override
 			{ return control_->strong.fetch_add(1, std::memory_order_relaxed) + 1; }
 		reference_count Release() noexcept override { return control_->release_strong(); }
-		bool GetWeakReference(IWeakReference** result) noexcept override
-		{
-			if (!result) return false;
-			*result = new (std::nothrow) detail::weak_reference(control_);
-			return *result != nullptr;
-		}
 	};
 
 	template<class T>

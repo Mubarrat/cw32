@@ -4,24 +4,21 @@
 
 namespace nt_test
 {
-	struct IValue : virtual cw32::nt::IObject
+	struct IValue : cw32::nt::IObject
 	{
 		virtual int Value() noexcept = 0;
 	};
 
-	struct IIdentity : virtual cw32::nt::IObject
+	struct IIdentity : cw32::nt::IObject
 	{
 		virtual int Identity() noexcept = 0;
 	};
 
 	class ValueObject : public cw32::nt::Implement<ValueObject, cw32::nt::Chain<IValue>, IIdentity>
 	{
-		cw32::object::reference_count references_ = 1;
 	public:
 		int Value() noexcept override { return 42; }
 		int Identity() noexcept override { return 7; }
-		cw32::object::reference_count AddRef() noexcept override { return ++references_; }
-		cw32::object::reference_count Release() noexcept override { return --references_; }
 	};
 }
 

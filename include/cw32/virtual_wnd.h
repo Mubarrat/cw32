@@ -368,7 +368,10 @@ namespace cw32
 		if (!force && !CanDemoteSubtree()) return false;
 		for (auto* child = firstChild; child; child = child->nextSibling)
 		{
-			if (child->Demote(force)) continue;
+			// A forced parent demotion must not destroy a descendant that
+			// explicitly requires a native HWND. Keep that subtree native and
+			// detach its root instead.
+			if (child->CanDemoteSubtree() && child->Demote(force)) continue;
 			if (child->promotedHwnd)
 			{
 				const auto oldStyle = GetWindowLongPtrW(child->promotedHwnd,  -16);
