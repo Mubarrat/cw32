@@ -1,6 +1,7 @@
 family,primary_sdk_headers_or_components,status
 User interface and windows,winuser.h;winbase.h;commdlg.h;winable.h;uxtheme.h,partial
-Common controls,commctrl.h;commctrl.inl,partial
+User input and menus,winuser.h;winuser.h input/menu/cursor exports;winmm.h,partial
+Common controls,commctrl.h;commctrl.inl,legacy optional declarations only
 Shell and namespace,shellapi.h;shlobj.h;shobjidl.h;knownfolders.h,partial
 Desktop Window Manager,dwmapi.h,partial
 Kernel base and processes,processthreadsapi.h;processtopologyapi.h;processenv.h;handleapi.h,partial
@@ -10,12 +11,14 @@ GDI and printing,wingdi.h;winspool.h;prntvpt.h,partial
 COM and automation,objbase.h;unknwn.h;oaidl.h;oleauto.h;combaseapi.h,partial
 Registry and security,winreg.h;securitybaseapi.h;processthreadsapi.h;wincrypt.h,partial
 Networking and sockets,winsock2.h;ws2tcpip.h;iphlpapi.h;winhttp.h;wininet.h,partial
-Cryptography,bcrypt.h;wincrypt.h;ncrypt.h,not-generated
-Diagnostics and tracing,dbghelp.h;evntrace.h;tdh.h;winevt.h,not-generated
+Cryptography,bcrypt.h;wincrypt.h;ncrypt.h,partial
+Diagnostics and tracing,psapi.h;dbghelp.h;evntrace.h;tdh.h;winevt.h,partial
+Version and resources,winver.h,partial
+Audio and multimedia,mmdeviceapi.h;xaudio2.h;mfapi.h;mfidl.h;winmm.h,partial
+Power and system management,powrprof.h;powerbase.h;wtsapi32.h,partial
 Device and setup APIs,setupapi.h;cfgmgr32.h;hidclass.h,not-generated
-Graphics APIs,d2d1.h;dwrite.h;dxgi.h;d3d11.h;d3d12.h,not-generated
-Audio and multimedia,mmdeviceapi.h;xaudio2.h;mfapi.h;mfidl.h;winmm.h,not-generated
-Power and system management,powrprof.h;powerbase.h;wtsapi32.h,not-generated
+Graphics APIs,d2d1.h;dwrite.h;dxgi.h;d3d11.h;d3d12.h;dcomp.h,partial ABI-only for DirectComposition
 Windows Runtime projections,winrt headers;windowsapp.h,not-generated
+System administration and management,taskschd.h;winevt.h;wbemidl.h,partial WBEM/WMI ABI and query metadata
 Kernel-mode DDIs,WDK headers,out-of-scope for Win32 user-mode target
 Undocumented NT exports,ntdll exports,separate future target

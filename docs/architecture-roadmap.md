@@ -1,203 +1,117 @@
-# Architecture vision and stabilization roadmap
+# Architecture and stabilization roadmap
 
-This document records the intended architecture. It is a design target, not a
-claim that every listed subsystem is implemented in the current repository.
-Implementation status must be established from source, tests, and
-[`../coverage/STATUS.md`](../coverage/STATUS.md), not from this roadmap.
+`cw32` is a zero-Windows-SDK-header-dependency, C++23-native Windows API
+projection and hybrid virtual/real windowing runtime for `clang-cl` on x86,
+x64, and ARM64. This document describes the architecture that is implemented
+today and the remaining stabilization work.
 
-## Project definition
+## 1. Headerless ABI projection
 
-`cw32` is intended to become a zero-Windows-SDK-header-dependency, C++23-native
-Windows API projection, COM/subsystem object runtime, and hybrid virtual/real
-windowing UI framework for `clang-cl` on x86, x64, and ARM64.
+Public headers declare native exports locally with `CW32_IMPORT` and the
+`DECLARE_METHOD` / `DECLARE_STATIC_METHOD` macros. No public header includes
+`<windows.h>` or another SDK header.
 
-Its foundational principles are:
+- Real `HWND` values are represented directly as `Wnd*`.
+- A virtual window is represented as `VirtualWnd*` tagged with bit zero
+  (`address | 1`) and exposed through the same `Wnd*` pseudohandle type.
+- `IWnd&` is a zero-state reference facade over the same handle value.
+- Native exports carry their exact x86 stack-byte count; architecture-specific
+  aliases are handled explicitly (for example `GetWindowLongW` on x86 versus
+  `GetWindowLongPtrW` on x64/ARM64).
+- Coverage currently spans 20 module families; see
+  [`sdk-coverage.md`](sdk-coverage.md).
 
-1. No `<windows.h>` or Windows SDK header inclusion in the public header graph.
-2. No accidental runtime vtables, hidden object state, or heap overhead in
-   zero-overhead abstractions. ABI-mandated COM vtables and explicitly owning
-   object types are deliberate exceptions.
-3. Compile-time resolution using C++23 facilities (`consteval`, concepts,
-   deducing `this`, compile-time strings, and compile-time metadata) wherever
-   runtime work is not required.
-4. Source-only distribution with reproducible generation and external source
-   inputs pinned to immutable commit hashes or exact package/version identities.
+## 2. Window and virtual-window engine
 
-## 1. Foundational window and handle primitives
+- `VirtualWnd` is a 64-byte aligned node with parent/child/sibling links,
+  bounds, style flags, host HWND, promoted HWND, and storage hooks.
+- `VirtualWndArena` provides caller-backed bump allocation for virtual nodes
+  and large track caches.
+- `Promote()` / `Demote()` transition between virtual and native HWND
+  representation while preserving subtree constraints.
+- `WndImpl`, `RedirectWndImpl`, and `VirtualWndImpl` provide class
+  registration, window-procedure thunks, and compile-time `MsgTraits` dispatch.
+- `MsgTraits` discovers named handlers (`OnPaint`, `OnSize`, `OnKeyDown`,
+  `OnLButtonDown`, `OnLButtonDblClk`, etc.) and `OnPreview*` tunnels.
+- `ChildNotifyHook` / `ChildNotifyHookList` provide intrusive parent child
+  notifications for `WM_COMMAND`, `WM_NOTIFY`, `WM_HSCROLL`, and `WM_VSCROLL`
+  before `DefWindowProcW` fallback.
 
-### `Wnd*`: unified opaque pseudohandle
+## 3. Routed events and mixed Z-order
 
-The design uses one public `Wnd*` handle type for real and virtual windows:
+- `RouteInputEvent` builds an ancestor path in a fixed 64-entry stack buffer and
+  runs a preview pass root → target followed by a bubbling pass target → root.
+- `ZOrderHost` partitions virtual siblings against real child HWNDs, keeps
+  foreground virtual windows on DirectComposition foreground visuals, routes
+  intersecting pointer input through `RouteInputEvent`, and redirects
+  foreground invalidation without creating overlay HWNDs.
 
-- A real `HWND` is represented directly, relying on its required low-bit
-  alignment.
-- A virtual-window pointer is represented with bit zero tagged (`address | 1`).
-- The facade routes operations to User32 or the virtual-window implementation
-  without exposing the representation to ordinary callers.
-- User code must not dereference a `Wnd*` pseudohandle as a normal C++ object.
+## 4. Layout and split containers
 
-The proposed fast-path latency is a performance target, not a guarantee. It
-must be measured on documented hardware and compiler configurations before
-being advertised as a result.
+- `QueryIntrinsicSize` unifies `WM_GETMINMAXINFO` and `GetRect` fallback for
+  real and virtual windows.
+- `DeferBatch` updates unpromoted virtual bounds in L1 cache and commits all
+  real HWND moves in one `BeginDeferWindowPos` / `EndDeferWindowPos` batch.
+- Stack-only layouts: `GridLayout` (Px/Star/Auto, automatic 2D cell spans),
+  `VStackLayout`, `HStackLayout`, `DockLayout`, `WrapLayout`,
+  `UniformGridLayout`, and `CanvasLayout`.
+- `SplitContainer` supports both compile-time `SplitContainer<Rows, Cols>` and
+  runtime `SetLayout(GridSplitModel)` / `SetLayout(StackSplitModel)`, with
+  cached track positions, draggable gap intervals, minimum pane clamping, and
+  double-click collapse/restore.
 
-### `IWnd&`: zero-state ergonomic reference
+## 5. Reactivity, composition, DI, and theming
 
-The proposed `IWnd` reference is a zero-data-member, non-virtual facade with
-`sizeof(IWnd) == 1`. Its reference representation is intended to pass the
-underlying tagged handle directly through the platform ABI, allowing syntax
-such as `wnd.Show()` and `wnd.Invalidate()` without a virtual dispatch layer.
+- `ObserverNode` and `ObserverList` implement O(1) intrusive subscriptions.
+- `Property<T>` adds coercion, validation, change short-circuiting, and
+  re-entrancy-guarded one-way/two-way bindings.
+- `ProxyProperty` adapts external state and native controls without duplicating
+  storage; `Computed` caches derived values; `WndBinding` applies property
+  updates through `Wnd*` / `IWnd&`.
+- `TemplateMap`, `ResourceScope`, and `Resource` provide scoped multi-view
+  mapping and compile-time keyed resource lookup with fallback chaining.
+- `ServiceCollection` / `ServiceProvider` provide compile-time singleton and
+  transient construction with `AutoArg` constructor probing up to 16 args.
+- `ThemeMoniker`, `Styler` / `DefaultStyler`, and `Themer` dispatch painting via
+  a `.rdata` table selected by `Property<std::size_t>`.
 
-This relies on carefully constrained compiler ABI behavior. It must be tested
-with generated assembly and must not be described as ordinary standard C++
-polymorphism.
+## 6. Window property proxies and WBEM
 
-### `vwnd*`: virtual window node
+- `WndTextProperty`, `WndCheckProperty`, `WndScrollProperty`,
+  `WndVisibleProperty`, and `WndEnabledProperty` inherit `ProxyProperty`,
+  discover their parent automatically, and react to child notifications.
+- `wbem.h` defines SDK-free WBEM COM interfaces, compile-time `StaticBstr`
+  storage with BSTR length prefixes, `WmiSession`, and typed `WmiQuery` rows.
 
-A `VirtualWnd` is intended to be an `alignas(64)` user-mode node allocated from a
-`VirtualAlloc`-backed bump arena. It represents a window inside a host HWND's
-client area without creating another HWND.
+## 7. COM and private object models
 
-The lifecycle includes:
+- `include/com/win32.h` provides the Windows COM ABI framework with
+  interface chains, `Implement`, `com_ptr`, weak references, lifetime policies,
+  aggregation, tear-offs, class factories, and marshal/RPC framing in
+  `com/marshal.h`.
+- `include/com/core.h` provides the ABI-neutral `cw32::object` / `cw32::nt`
+  intrusive object model without GUIDs or `IUnknown`.
+- `include/com/abi.h` owns SDK-free COM/DirectComposition ABI declarations.
 
-- `Promote()`: transition to a real HWND, preserving/anchoring the ancestor
-  chain as required by the hierarchy model.
-- `Demote(bool force)`: transition back to virtual representation, validating
-  descendants and unparenting native children when required.
+## Constraints
 
-Promotion and demotion must preserve identity, parentage, focus, input,
-accessibility, clipping, and destruction invariants. The exact contracts need
-runtime tests before stabilization.
+1. No Windows SDK header inclusion in the public header graph.
+2. Avoid runtime vtables in the reactive/layout/theming/window-property layers;
+   COM interfaces intentionally retain ABI-mandated vtables.
+3. Avoid per-binding and per-event heap allocation; use intrusive lists, stack
+   buffers, and fixed inline storage on hot paths.
+4. Keep facade names concise and native export names exact.
+5. Treat pseudohandles as an explicit compiler-ABI technique, validated by
+   tests and architecture compilation checks, not standard C++ object lifetime.
 
-### `WndImpl` and `RedirectWndImpl`
+## Remaining stabilization work
 
-These are intended as zero-vtable C++23 window/control bases. Message handlers
-such as `OnPaint`, `OnSize`, and `OnChild` are discovered from compile-time
-metadata (`MsgTraits`). `WndClassMeta<Self>` and a window extra-byte slot provide
-O(1) downcasting without RTTI, with `wnd->As<Derived>()` as the target syntax.
-
-## 2. Subsystem blueprint
-
-### A. Zero-SDK ABI projection
-
-The `include/cw32.h` umbrella is intended to expose typed zero-state facades
-for native handles such as `Wnd*`, `DeviceContext*`, `RegistryKey*`,
-`Process*`, and `Socket*`.
-
-For native functions whose first parameter is a supported handle, that
-parameter is represented by the facade's implicit `this`. C++ method names and
-native export names remain separate. Link-time module identity through
-`&__ImageBase` is preferred where it avoids a system call.
-
-The longer-term UI direction is to implement controls within cw32 rather than
-require a `comctl32.dll` dependency. This is a design goal; the current seed
-still contains representative Comctl32 projections and does not yet contain
-the proposed native control suite.
-
-### B. Message dispatch and routed events
-
-`MsgTraits` is intended to discover `OnPaint`, `OnSize`, `OnGetMinMaxInfo`, and
-user-specialized `On<WM_*>` handlers at compile time. The generated dispatch
-metadata should be a compact read-only table, with no per-handler heap
-allocation.
-
-Parent-driven child routing should discover both forms:
-
-- `OnChild<ID, Code>(Wnd*)` for ID-specific notifications;
-- `OnChild<Code>(Wnd*)` for ID-independent notifications.
-
-Two-phase routed events should support preview/tunneling from root to target,
-then bubbling from target to root. The route path should use bounded stack
-storage or another explicitly justified allocation strategy, not an implicit
-heap-backed event system.
-
-### C. Layout, z-order, and DirectComposition
-
-The intended layout pipeline applies `GridLayout::Apply` in a single pass on
-resize, computes virtual-window bounds, and commits real HWND changes in a
-single `BeginDeferWindowPos` / `EndDeferWindowPos` batch where possible.
-
-Mixed real/virtual z-order is intended to use DirectComposition visual layering
-and selective input redirection, avoiding extra overlay HWNDs. Host windows may
-use `WS_EX_NOREDIRECTIONBITMAP` and an `IDCompositionDevice`-backed visual tree.
-
-Windows 11 chrome integration is intended to cover DWM-backed Mica, Mica Alt,
-Acrylic-style materials, dark-mode attributes, and custom non-client titlebar
-handling through `WM_NCCALCSIZE`.
-
-These features require runtime validation across Windows versions, DPI modes,
-multiple monitors, clipping, occlusion, focus, accessibility, and composition
-state changes.
-
-### D. Reactivity, MVVM, and compile-time themes
-
-`Signal<T>` and `WndBinding` are intended to use intrusive observer nodes for
-explicitly managed subscriptions, update bound `Wnd*` targets, and invalidate
-precise dirty rectangles without virtual-DOM diffing or idle polling.
-
-`DataTemplate<Model>` should map model types to view types at compile time
-through a declared `View` type, keeping model logic independent of the Windows
-UI layer. Interop with managed C# may be explored through a separately defined
-host boundary; it must not become a mandatory dependency.
-
-`ThemeMoniker`, `Styler<Control, Moniker>`, and `Themer` are intended to use
-compile-time monikers and compact dispatch metadata rather than runtime string
-lookups.
-
-### E. COM, private subsystem objects, and WBEM
-
-The object model has two deliberately separate layers:
-
-- `include/com.h` provides Windows COM-compatible ABI facilities, including
-  multiple-interface implementation, smart pointers, weak references,
-  aggregation, tear-offs, class factories, and explicit lifetime policies.
-- `include/com/core.h` provides ABI-neutral object mechanics for private
-  subsystems such as `cw32::nt`, without requiring GUIDs, `IUnknown`, or COM
-  initialization.
-
-Compile-time WBEM/WMI support is a future direction: fixed-string WQL query
-metadata, length-prefixed read-only query storage, and typed CIM property
-extraction. Runtime BSTR allocation and WMI activation still have to follow the
-actual platform API contract; compile-time query storage does not make those
-platform operations allocation-free.
-
-## 3. Stabilization roadmap
-
-### Phase 1 — Core ABI and object-model stabilization
-
-- Complete and audit the public handle facades (`Wnd`, `DeviceContext`,
-  `KernelObject`, `RegistryKey`, `Socket`, and related types).
-- Stabilize `include/com.h` and `include/com/core.h` ownership and identity
-  contracts.
-- Establish compile-time WBEM design and tests before implementation claims.
-- Validate x86, x64, and ARM64 calling conventions and symbol mapping.
-- Establish declaration-level SDK coverage generation and a pinned SDK baseline.
-
-### Phase 2 — Unified window and virtual-window engine
-
-Initial foundation implemented (see [`window-engine.md`](window-engine.md)):
-
-- Tagged virtual handle helpers and 64-byte-aligned `VirtualWnd` node.
-- Caller-backed monotonic arena and virtual parent/child/sibling links.
-- Policy-driven promotion/demotion hooks; native ancestor/subtree invariants
-  are not yet implemented by the library.
-- Empty `IWnd` facade and empty CRTP `WndImpl` / `RedirectWndImpl` bases.
-- Explicit-ID compile-time message dispatch.
-- Stack-buffer preview/bubble route traversal and compile-time child-handler
-  detection helpers.
-
-Still outstanding: native class registration, window-procedure thunk,
-`WndClassMeta<Self>`, native extra-byte storage/downcasting, full native
-promotion/demotion, actual SDK message traits, notification decoding, and
-Windows runtime validation.
-
-### Phase 3 — Layout, reactivity, and controls
-
-- Implement `GridLayout::Apply` and batched native commits.
-- Implement `Signal<T>` and `WndBinding`.
-- Implement `DataTemplate<T>`, `Themer`, and `Styler`.
-- Build native controls, including menu, ribbon, split-container, text, and list
-  controls, without relying on `comctl32.dll` for their implementation.
-
-A phase is complete only when its implementation, tests, documentation, and
-measurable acceptance criteria are present. Roadmap wording alone is not
-completion evidence.
+- Add declaration-level SDK extraction and a pinned generated coverage manifest
+  to replace manual enumeration.
+- Expand validation of native runtime paths: promotion/demotion invariants,
+  DirectComposition commit/draw lifecycle, DPI, clipping, focus, and
+  accessibility.
+- Broaden SDK coverage for families marked partial or not generated in
+  [`../coverage/api-families.csv`](../coverage/api-families.csv).
+- Continue moving UI controls into `cw32` rather than depending on
+  `comctl32.dll`.

@@ -12,6 +12,7 @@ namespace cw32
 		DECLARE_STATIC_METHOD(HRESULT, DwmIsCompositionEnabled, DwmIsCompositionEnabled, 4, (BOOL* enabled))
 		DECLARE_STATIC_METHOD(HRESULT, DwmFlush, DwmFlush, 0, ())
 		DECLARE_STATIC_METHOD(HRESULT, DwmGetColorizationColor, DwmGetColorizationColor, 8, (DWORD* color, BOOL* opaqueBlend))
+		DECLARE_STATIC_METHOD(HRESULT, DwmEnableMMCSS, DwmEnableMMCSS, 4, (BOOL enable))
 	};
 
 	DECLARE_HANDLE_WRAPPER(Thumbnail,

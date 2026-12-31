@@ -1,25 +1,31 @@
 # Windows API documentation map
 
 The Microsoft Windows API index organizes the documented application API into
-these broad areas. This list is used as the top-level coverage taxonomy for
-`cw32`; each area must be expanded into SDK-header and declaration-level
-coverage for a concrete SDK version.
+broad areas. This taxonomy is used as the top-level coverage map for `cw32`.
+Current implemented coverage is summarized in
+[`sdk-coverage.md`](sdk-coverage.md); SDK header inventory is produced by
+[`../tools/scan-sdk-headers.cmake`](../tools/scan-sdk-headers.cmake).
 
-| Area | Technology families to account for |
-|---|---|
-| User interface | Accessibility, DWM, globalization, high DPI, MUI, NLS, controls, common dialogs, menus, cursors, icons, animation manager, Ribbon |
-| Windows environment and Shell | Shell namespace, known folders, file operations, notifications, associations, taskbar and desktop integration |
-| User input and messaging | Keyboard, mouse, pointer, touch, raw input, hooks, messages, hotkeys, clipboard, IME |
-| Data access and storage | Files, backup, BITS, cloud filters, data exchange, structured storage, virtual storage |
-| Diagnostics | Debugging, error handling, event logging, ETW, performance counters, WER, process snapshots, wait-chain traversal |
-| Graphics and multimedia | GDI, GDI+, Direct2D, Direct3D, DXGI, DirectComposition, DirectWrite, DirectShow, Media Foundation, Core Audio, WIC, OpenGL, Windows Multimedia |
-| Devices | SetupAPI, Configuration Manager, PnP, HID, sensors, printing, WIA, WPD, Function Discovery, device access |
-| System services | Processes, threads, memory, synchronization, filesystems, DLLs, COM, COM+, RPC, pipes, mailslots, registry, time, power, services |
-| Security and identity | Authentication, authorization, tokens, ACLs, certificates, CryptoAPI, CNG, directory services, EAP, TPM, biometrics |
-| Application installation and servicing | Windows Installer, deployment, packaging, side-by-side activation, Restart Manager |
-| System administration and management | WMI, WinRM, Task Scheduler, Group Policy, MMC, failover clusters, system restore, update and servicing interfaces |
-| Networking and Internet | Winsock, DNS, DHCP, IP Helper, HTTP Server API, WinHTTP, WinINet, WNet, RPC, RAS, SNMP, QoS, Bluetooth, Native Wi-Fi, WFP, firewall |
-| Deprecated and legacy | Legacy APIs documented by Microsoft; retained only when present in the selected SDK baseline and explicitly classified |
+| Area | Technology families | Current cw32 status |
+|---|---|---|
+| User interface | Windows, controls, menus, cursors/icons, input, DPI, DWM, themes | partial: `Wnd`, `Input`, `Menu`, `Cursor`, `Icon`, `Dwm` |
+| Shell and Windows environment | Shell namespace, known folders, file operations, notifications, taskbar | partial: `Shell`, `DropHandle` |
+| Kernel, processes, files, memory | Processes, threads, files, pipes, synchronization, virtual/local/global memory, modules | partial: `Process`, `Thread`, `KernelObject`, `File`, `FindHandle`, `Memory`, `System`, `ModuleLoader` |
+| GDI and printing | Text, bitmaps, blitting, clipping, regions, pens/brushes/fonts, icons | partial: `DeviceContext`, `GraphicsObject`, `Bitmap`, `Brush`, `Font`, `Pen`, `Region`, `Palette` |
+| COM and automation | COM activation, GUIDs, task allocation, custom marshaling/RPC | partial: `Com`, `com/win32.h`, `com/marshal.h` |
+| Registry, security, identity | Registry, tokens, services, identity lookup | partial: `RegistryKey`, `Identity`, `AccessToken`, `Service`, `ServiceManager` |
+| Networking and Internet | Winsock, WinHTTP, IP Helper | partial: `Socket`, `HttpSession`, `HttpConnection`, `HttpRequest`, `IpHelper` |
+| Cryptography | CNG hashing/random, data protection, binary/string encoding | partial: `BcryptAlgorithm`, `BcryptHash`, `Cryptography` |
+| Diagnostics and process info | Process enumeration, working set, version resources | partial: `PsApi`, `Version`, `Process` module queries |
+| Audio and multimedia | Timer resolution, device counts, sound playback | partial: `Multimedia` |
+| Graphics APIs | Direct2D, Direct3D, DirectComposition, DirectWrite, DXGI | partial ABI-only for DirectComposition z-order; other graphics APIs not generated |
+| Windows Runtime | WinRT projections | not generated |
+| Device and setup APIs | SetupAPI, Configuration Manager, HID, sensors, printing devices | not generated |
+| System administration | WMI/WBEM, Task Scheduler, Group Policy, event log, ETW | partial WBEM/WMI ABI and query helper; eventing/scheduling not generated |
+| Power and system management | Power profiles, WTS, session APIs | partial `SetThreadExecutionState`; rest not generated |
+| Deprecated and legacy | Legacy APIs retained only if present in a selected baseline | tracked only when explicitly added |
+| Kernel-mode DDIs | WDK headers | out of scope for the user-mode target |
+| Undocumented NT exports | `ntdll` | separate future target |
 
 The official index is the source for the category taxonomy:
 <https://learn.microsoft.com/windows/win32/apiindex/windows-api-list>.

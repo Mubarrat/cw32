@@ -95,6 +95,11 @@ namespace cw32
 	class ImageList;
 	class DropHandle;
 	class DpiAwarenessContext;
+	class BcryptAlgorithm;
+	class BcryptHash;
+	class HttpSession;
+	class HttpConnection;
+	class HttpRequest;
 
 	using FARPROC = INT_PTR (__stdcall*)();
 	using PROC = FARPROC;
@@ -180,6 +185,29 @@ namespace cw32
 		UINT_PTR idFrom;
 		UINT code;
 	};
+	struct SCROLLINFO
+	{
+		UINT cbSize;
+		UINT fMask;
+		INT nMin;
+		INT nMax;
+		UINT nPage;
+		INT nPos;
+		INT nTrackPos;
+	};
+	struct WIN32_FIND_DATAW
+	{
+		DWORD fileAttributes;
+		FILETIME creationTime;
+		FILETIME lastAccessTime;
+		FILETIME lastWriteTime;
+		DWORD fileSizeHigh;
+		DWORD fileSizeLow;
+		DWORD reserved0;
+		DWORD reserved1;
+		WCHAR fileName[260];
+		WCHAR alternateFileName[14];
+	};
 	struct WNDCLASSEXW
 	{
 		UINT cbSize;
@@ -206,4 +234,6 @@ namespace cw32
 	static_assert(sizeof(WNDCLASSEXW) == (sizeof(void*) == 8 ? 80 : 48));
 	static_assert(sizeof(MINMAXINFO) == 40);
 	static_assert(sizeof(NMHDR) == (sizeof(void*) == 8 ? 24 : 12));
+	static_assert(sizeof(SCROLLINFO) == 28);
+	static_assert(sizeof(WIN32_FIND_DATAW) == 592);
 }

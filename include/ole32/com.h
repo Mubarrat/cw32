@@ -17,5 +17,14 @@ namespace cw32
 		DECLARE_STATIC_METHOD(HRESULT, CoGetApartmentType, CoGetApartmentType, 8, (INT* apartmentType, INT* qualifier))
 		DECLARE_STATIC_METHOD(HRESULT, CoIncrementMTAUsage, CoIncrementMTAUsage, 4, (void** cookie))
 		DECLARE_STATIC_METHOD(HRESULT, CoDecrementMTAUsage, CoDecrementMTAUsage, 4, (void* cookie))
+		DECLARE_STATIC_METHOD(void*, TaskAlloc, CoTaskMemAlloc, 4, (SIZE_T bytes))
+		DECLARE_STATIC_METHOD(void*, TaskRealloc, CoTaskMemRealloc, 8, (void* memory, SIZE_T bytes))
+		DECLARE_STATIC_METHOD(VOID, TaskFree, CoTaskMemFree, 4, (void* memory))
+		DECLARE_STATIC_METHOD(HRESULT, CreateGuid, CoCreateGuid, 4, (GUID* guid))
+		DECLARE_STATIC_METHOD(INT, GuidToString, StringFromGUID2, 12, (const GUID& guid, WCHAR* buffer, INT capacity))
+		DECLARE_STATIC_METHOD(HRESULT, ClsidToString, StringFromCLSID, 8, (const GUID& clsid, WCHAR** string))
+		DECLARE_STATIC_METHOD(HRESULT, StringToClsid, CLSIDFromString, 8, (const WCHAR* string, GUID* clsid))
+		DECLARE_STATIC_METHOD(HRESULT, ProgIdToClsid, CLSIDFromProgID, 8, (const WCHAR* progId, GUID* clsid))
+		DECLARE_STATIC_METHOD(HRESULT, ClearVariant, PropVariantClear, 4, (void* value))
 	};
 }

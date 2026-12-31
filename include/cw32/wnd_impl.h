@@ -17,6 +17,113 @@
 
 namespace cw32
 {
+	struct ChildNotifyHookList;
+
+	struct ChildNotifyHook
+	{
+		using NotifyFn = bool (*)(ChildNotifyHook* hook, Wnd* sender,
+			UINT message, WPARAM wp, LPARAM lp) noexcept;
+
+		NotifyFn notify{};
+		void* userData{};
+		ChildNotifyHook* next{};
+		ChildNotifyHook** prevNext{};
+
+		ChildNotifyHook() noexcept = default;
+		ChildNotifyHook(const ChildNotifyHook&) = delete;
+		ChildNotifyHook& operator=(const ChildNotifyHook&) = delete;
+		ChildNotifyHook(ChildNotifyHook&&) = delete;
+		ChildNotifyHook& operator=(ChildNotifyHook&&) = delete;
+
+		~ChildNotifyHook() noexcept { Unlink(); }
+
+		void Unlink() noexcept
+		{
+			if (!prevNext) return;
+			if (next) next->prevNext = prevNext;
+			*prevNext = next;
+			next = nullptr;
+			prevNext = nullptr;
+		}
+
+		[[nodiscard]] bool IsLinked() const noexcept { return prevNext != nullptr; }
+	};
+
+	struct ChildNotifyHookList
+	{
+		ChildNotifyHook* head{};
+
+		void Add(ChildNotifyHook& hook) noexcept
+		{
+			if (hook.prevNext) hook.Unlink();
+			hook.next = head;
+			hook.prevNext = &head;
+			if (head) head->prevNext = &hook.next;
+			head = &hook;
+		}
+
+		void Remove(ChildNotifyHook& hook) noexcept
+		{
+			if (hook.prevNext) hook.Unlink();
+		}
+
+		void Clear() noexcept
+		{
+			ChildNotifyHook* current = head;
+			head = nullptr;
+			while (current)
+			{
+				ChildNotifyHook* next = current->next;
+				current->next = nullptr;
+				current->prevNext = nullptr;
+				current = next;
+			}
+		}
+
+		[[nodiscard]] bool Empty() const noexcept { return head == nullptr; }
+
+		[[nodiscard]] bool Dispatch(Wnd* sender, UINT message, WPARAM wp, LPARAM lp) noexcept
+		{
+			ChildNotifyHook* current = head;
+			while (current)
+			{
+				ChildNotifyHook* next = current->next;
+				if (current->notify && current->notify(current, sender, message, wp, lp))
+					return true;
+				current = next;
+			}
+			return false;
+		}
+	};
+
+	inline constexpr UINT WM_CW32_GET_CHILD_NOTIFY_LIST = WM_APP + 0x3E00u;
+
+	[[nodiscard]] inline bool IsChildNotifyMessage(UINT message) noexcept
+	{
+		return message == WM_COMMAND || message == WM_NOTIFY ||
+			message == WM_HSCROLL || message == WM_VSCROLL;
+	}
+
+	[[nodiscard]] inline Wnd* ChildNotifySender(UINT message, WPARAM, LPARAM lp) noexcept
+	{
+		if (message == WM_NOTIFY)
+		{
+			auto* header = reinterpret_cast<NMHDR*>(lp);
+			return header ? header->hwndFrom : nullptr;
+		}
+		if (message == WM_COMMAND || message == WM_HSCROLL || message == WM_VSCROLL)
+			return reinterpret_cast<Wnd*>(lp);
+		return nullptr;
+	}
+
+	[[nodiscard]] inline ChildNotifyHookList* QueryChildNotifyHookList(Wnd* parent) noexcept
+	{
+		if (!parent) return nullptr;
+		auto* view = reinterpret_cast<IWnd*>(parent);
+		const LRESULT value = view->SendMessageW(WM_CW32_GET_CHILD_NOTIFY_LIST, 0, 0);
+		return reinterpret_cast<ChildNotifyHookList*>(static_cast<ULONG_PTR>(value));
+	}
+
 	namespace detail
 	{
 		template<class T>
@@ -30,6 +137,7 @@ namespace cw32
 		consteval fixed_string(const char (&source)[N]) noexcept
 			{ for (std::size_t i = 0; i < N; ++i) value[i] = source[i]; }
 		[[nodiscard]] constexpr std::size_t size() const noexcept { return N; }
+		[[nodiscard]] constexpr bool operator==(const fixed_string&) const noexcept = default;
 	};
 
 	template<class CharT, std::size_t N>
@@ -37,6 +145,8 @@ namespace cw32
 	{
 		CharT value[N]{};
 		[[nodiscard]] constexpr const CharT* data() const noexcept { return value; }
+		[[nodiscard]] constexpr std::size_t size() const noexcept { return N; }
+		[[nodiscard]] constexpr bool operator==(const basic_fixed_string&) const noexcept = default;
 	};
 
 	template<fixed_string Text>
@@ -233,6 +343,7 @@ namespace cw32
 	{
 		Wnd* m_wnd_ = nullptr;
 		ZOrderHost zorder_{};
+		ChildNotifyHookList m_childNotify_{};
 
 		template<class Self>
 		[[nodiscard]] static const WCHAR* ClassName() noexcept
@@ -288,11 +399,14 @@ namespace cw32
 
 	public:
 		WndImpl() noexcept = default;
+		~WndImpl() noexcept { m_childNotify_.Clear(); }
 		WndImpl(const WndImpl&) = delete;
 		WndImpl& operator=(const WndImpl&) = delete;
 		[[nodiscard]] Wnd* Handle() const noexcept { return m_wnd_; }
 		[[nodiscard]] ZOrderHost& ZOrder() noexcept { return zorder_; }
 		[[nodiscard]] const ZOrderHost& ZOrder() const noexcept { return zorder_; }
+		[[nodiscard]] ChildNotifyHookList& ChildNotifyHooks() noexcept { return m_childNotify_; }
+		[[nodiscard]] const ChildNotifyHookList& ChildNotifyHooks() const noexcept { return m_childNotify_; }
 
 		template<class Self>
 		[[nodiscard]] Wnd* Create(this Self& self, const CreateParams& params = {}) noexcept
@@ -332,6 +446,9 @@ namespace cw32
 					? CallWindowProcW(WndClassMeta<Self>::originalWndProc, wnd, message, wp, lp)
 					: DefWindowProcW(wnd, message, wp, lp);
 
+			if (message == WM_CW32_GET_CHILD_NOTIFY_LIST)
+				return reinterpret_cast<LRESULT>(&static_cast<WndImpl&>(*self).m_childNotify_);
+
 			if (auto* context = detail::PreviewContextFor(wnd, message))
 			{
 				const UINT original = detail::PreviewOriginalMessage(wnd, message);
@@ -343,17 +460,21 @@ namespace cw32
 			const MsgResult result = detail::MessageDispatch<Self, Messages>::Invoke(*self, wnd, message, wp, lp);
 			if (auto* context = detail::NormalContextFor(wnd, message))
 				{ context->handled = result.handled; context->result = result.value; }
+			const bool childHandled = IsChildNotifyMessage(message) &&
+				static_cast<WndImpl&>(*self).m_childNotify_.Dispatch(
+					ChildNotifySender(message, wp, lp), message, wp, lp);
 			LRESULT value = result.value;
 			if (WndClassMeta<Self>::originalWndProc)
 			{
-				if (!result.handled || message == WM_NCDESTROY)
+				if ((!result.handled && !childHandled) || message == WM_NCDESTROY)
 					value = CallWindowProcW(WndClassMeta<Self>::originalWndProc, wnd, message, wp, lp);
 			}
-			else if (!result.handled)
+			else if (!result.handled && !childHandled)
 				value = DefWindowProcW(wnd, message, wp, lp);
 
 			if (message == WM_NCDESTROY)
 			{
+				static_cast<WndImpl&>(*self).m_childNotify_.Clear();
 				static_cast<WndImpl&>(*self).zorder_.Detach();
 				SetWindowLongPtrW(wnd, WndClassMeta<Self>::selfOffset, 0);
 				static_cast<WndImpl&>(*self).m_wnd_ = nullptr;
@@ -390,12 +511,15 @@ namespace cw32
 	class VirtualWndImpl
 	{
 		alignas(64) VirtualWnd m_vwnd_{};
+		ChildNotifyHookList m_childNotify_{};
 		template<class Self>
 		static LRESULT __stdcall VirtualWindowProc(VirtualWnd* node, UINT message, WPARAM wp, LPARAM lp) noexcept
 		{
 			if (!node || !node->self) return 0;
 			auto& self = *static_cast<Self*>(node->self);
 			auto* wnd = static_cast<Wnd*>(*node);
+			if (message == WM_CW32_GET_CHILD_NOTIFY_LIST)
+				return reinterpret_cast<LRESULT>(&static_cast<VirtualWndImpl&>(self).m_childNotify_);
 			if (auto* context = detail::PreviewContextFor(wnd, message))
 			{
 				const UINT original = detail::PreviewOriginalMessage(wnd, message);
@@ -406,7 +530,10 @@ namespace cw32
 			const auto result = detail::MessageDispatch<Self, Messages>::Invoke(self, wnd, message, wp, lp);
 			if (auto* context = detail::NormalContextFor(wnd, message))
 				{ context->handled = result.handled; context->result = result.value; }
-			return result.handled ? result.value : 0;
+			const bool childHandled = IsChildNotifyMessage(message) &&
+				static_cast<VirtualWndImpl&>(self).m_childNotify_.Dispatch(
+					ChildNotifySender(message, wp, lp), message, wp, lp);
+			return (result.handled || childHandled) ? result.value : 0;
 		}
 		template<class Self>
 		static void Initialize(Self& self) noexcept
@@ -420,9 +547,12 @@ namespace cw32
 		VirtualWndImpl() noexcept = default;
 		~VirtualWndImpl() noexcept
 		{
+			m_childNotify_.Clear();
 			if (!m_vwnd_.promotedHwnd && m_vwnd_.zorderHost)
 				(void)m_vwnd_.zorderHost->UnregisterVirtualSibling(m_vwnd_);
 		}
+		[[nodiscard]] ChildNotifyHookList& ChildNotifyHooks() noexcept { return m_childNotify_; }
+		[[nodiscard]] const ChildNotifyHookList& ChildNotifyHooks() const noexcept { return m_childNotify_; }
 		VirtualWndImpl(const VirtualWndImpl&) = delete;
 		VirtualWndImpl& operator=(const VirtualWndImpl&) = delete;
 		template<class Self>

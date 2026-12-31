@@ -31,19 +31,25 @@ and the diff against the previous baseline is empty of unexplained omissions.
 
 ## Current package status
 
-This archive is a corrected, expanded **manual seed**, not a completed
-projection. It includes representative APIs from User32, Kernel32, GDI,
-Advapi32, Shell32, Shlwapi, OLE32, Comctl32, DWM, and Winsock. It does not yet
-contain the SDK-wide declaration generator or the complete declaration-level
-manifest. The SDK header inventory script is only the first audit input.
+This archive is a header-only manual seed with **48 public headers** and
+**588 headerless facade declarations** (568 `DECLARE_METHOD` /
+`DECLARE_STATIC_METHOD` declarations plus 20 direct `CW32_IMPORT` declarations).
+Implemented families include User32, Kernel32, GDI, Advapi32, Shell32, Shlwapi,
+OLE32, DWM, Winsock, BCrypt, CryptoAPI, WinHTTP, IP Helper, WinMM, Version,
+PSAPI, plus the `cw32` window/layout/reactivity/DI/theming/WBEM runtime layers.
 
-An isolated `clang-cl` code-generation probe verifies the intended member-call
-first-argument convention on x86, x64, and ARM64. On x86 it emits the expected
-stdcall decorated import and pushes the facade `this` pointer as the native
-first argument; x64 and ARM64 use their platform register calling conventions
-and undecorated import name. This does **not** validate every declaration,
-stack-byte count, runtime behavior, or the C++ object-lifetime model. A native
-handle is not a live C++ object, so calling a member through a reinterpreted
-facade pointer remains an ABI technique outside ordinary C++ object lifetime.
+This is broader than the original manual seed, but it is **not** a complete
+SDK projection. The SDK-wide declaration generator and declaration-level
+manifest are still future work. The SDK header inventory script is only an
+audit input. See [`sdk-coverage.md`](sdk-coverage.md) and
+[`../coverage/STATUS.md`](../coverage/STATUS.md).
+
+An isolated `clang-cl` code-generation probe validates the intended member-call
+first-argument convention on x86, x64, and ARM64. The full CTest suite and
+cross-architecture compile checks validate headers and tests, but they do not
+validate every declaration, stack-byte count, runtime behavior, or the C++
+object-lifetime model. A native handle is not a live C++ object, so calling a
+member through a reinterpreted facade pointer remains an ABI technique outside
+ordinary C++ object lifetime.
 
 Do not infer completeness from the number of files or functions in this seed.

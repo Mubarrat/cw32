@@ -23,6 +23,7 @@ namespace cw32
 		DECLARE_METHOD(BOOL, IsIconic, IsIconic, 4, ())
 		DECLARE_METHOD(BOOL, Enable, EnableWindow, 8, (BOOL enable))
 		DECLARE_METHOD(BOOL, Flash, FlashWindow, 8, (BOOL invert))
+		DECLARE_METHOD(BOOL, Animate, AnimateWindow, 12, (DWORD time, DWORD flags))
 		DECLARE_METHOD(BOOL, ShowOwnedPopups, ShowOwnedPopups, 8, (BOOL show))
 		DECLARE_METHOD(BOOL, SetForeground, SetForegroundWindow, 4, ())
 		DECLARE_METHOD(Wnd*, SetActive, SetActiveWindow, 4, ())
@@ -44,8 +45,8 @@ namespace cw32
 		DECLARE_METHOD(UINT, GetDpi, GetDpiForWindow, 4, ())
 		DECLARE_METHOD(DpiAwarenessContext*, GetDpiAwarenessContext, GetWindowDpiAwarenessContext, 4, ())
 		DECLARE_METHOD(BOOL, SetDisplayAffinity, SetWindowDisplayAffinity, 8, (DWORD affinity))
-		DECLARE_METHOD(BOOL, GetDisplayAffinity, GetWindowDisplayAffinity, 8, (DWORD* affinity))
-		DECLARE_METHOD(INT, SetRegion, SetWindowRgn, 12, (Region* region, BOOL redraw))
+		DECLARE_METHOD(BOOL, GetDisplayAffinity, GetWindowDisplayAffinity, 8, (DWORD* affinity))		DECLARE_METHOD(BOOL, GetInfo, GetWindowInfo, 8, (void* info))
+		DECLARE_METHOD(BOOL, GetTitleBarInfo, GetTitleBarInfo, 8, (void* info))		DECLARE_METHOD(INT, SetRegion, SetWindowRgn, 12, (Region* region, BOOL redraw))
 		DECLARE_METHOD(INT, GetRegion, GetWindowRgn, 8, (Region* region))
 
 		// Text, class information and properties.
@@ -53,6 +54,17 @@ namespace cw32
 		DECLARE_METHOD(INT, GetText, GetWindowTextW, 12, (WCHAR* text, INT capacity))
 		DECLARE_METHOD(INT, GetTextLength, GetWindowTextLengthW, 4, ())
 		DECLARE_METHOD(INT, GetClassName, GetClassNameW, 12, (WCHAR* className, INT capacity))
+#if defined(_M_IX86)
+		DECLARE_METHOD(LONG_PTR, GetLong, GetWindowLongW, 8, (INT index))
+		DECLARE_METHOD(LONG_PTR, SetLong, SetWindowLongW, 12, (INT index, LONG_PTR value))
+		DECLARE_METHOD(ULONG_PTR, GetClassLong, GetClassLongW, 8, (INT index))
+		DECLARE_METHOD(ULONG_PTR, SetClassLong, SetClassLongW, 12, (INT index, LONG_PTR value))
+#else
+		DECLARE_METHOD(LONG_PTR, GetLong, GetWindowLongPtrW, 8, (INT index))
+		DECLARE_METHOD(LONG_PTR, SetLong, SetWindowLongPtrW, 12, (INT index, LONG_PTR value))
+		DECLARE_METHOD(ULONG_PTR, GetClassLong, GetClassLongPtrW, 8, (INT index))
+		DECLARE_METHOD(ULONG_PTR, SetClassLong, SetClassLongPtrW, 12, (INT index, LONG_PTR value))
+#endif
 		DECLARE_METHOD(BOOL, SetProperty, SetPropW, 12, (const WCHAR* name, KernelObject* data))
 		DECLARE_METHOD(KernelObject*, GetProperty, GetPropW, 8, (const WCHAR* name))
 		DECLARE_METHOD(KernelObject*, RemoveProperty, RemovePropW, 8, (const WCHAR* name))
@@ -60,6 +72,8 @@ namespace cw32
 		// Hierarchy and dialog controls.
 		DECLARE_METHOD(Wnd*, GetParent, GetParent, 4, ())
 		DECLARE_METHOD(Wnd*, SetParent, SetParent, 8, (Wnd* parent))
+		DECLARE_METHOD(Menu*, GetMenu, GetMenu, 4, ())
+		DECLARE_METHOD(BOOL, SetMenu, SetMenu, 8, (Menu* menu))
 		DECLARE_METHOD(Wnd*, GetRelated, GetWindow, 8, (UINT command))
 		DECLARE_METHOD(Wnd*, GetAncestor, GetAncestor, 8, (UINT flags))
 		DECLARE_METHOD(Wnd*, GetLastActivePopup, GetLastActivePopup, 4, ())
@@ -85,6 +99,8 @@ namespace cw32
 		DECLARE_METHOD(BOOL, GetUpdateRect, GetUpdateRect, 12, (RECT* rect, BOOL erase))
 		DECLARE_METHOD(BOOL, SetLayeredAttributes, SetLayeredWindowAttributes, 16, (COLORREF colorKey, BYTE alpha, DWORD flags))
 		DECLARE_METHOD(BOOL, GetLayeredAttributes, GetLayeredWindowAttributes, 16, (COLORREF* colorKey, BYTE* alpha, DWORD* flags))
+		DECLARE_METHOD(BOOL, Print, PrintWindow, 12, (DeviceContext* dc, UINT flags))
+		DECLARE_METHOD(INT, ShellExecute, ShellExecuteW, 24, (const WCHAR* verb, const WCHAR* file, const WCHAR* parameters, const WCHAR* directory, INT showCommand))
 
 		// Messaging and timers.
 		DECLARE_METHOD(LRESULT, SendMessageW, SendMessageW, 16, (UINT message, WPARAM wParam, LPARAM lParam))
@@ -106,6 +122,7 @@ namespace cw32
 		DECLARE_METHOD(HRESULT, EnableBlurBehind, DwmEnableBlurBehindWindow, 8, (const void* blurBehind))
 		DECLARE_METHOD(HRESULT, DwmGetCompositionTimingInfo, DwmGetCompositionTimingInfo, 8, (void* timingInfo))
 		DECLARE_METHOD(HRESULT, RegisterThumbnail, DwmRegisterThumbnail, 12, (Wnd* source, Thumbnail** thumbnail))
+		DECLARE_METHOD(LRESULT, DefWindowProcDwm, DwmDefWindowProc, 20, (UINT message, WPARAM wParam, LPARAM lParam, LRESULT* result))
 
 		// Static window operations: no HWND is the native first parameter.
 		DECLARE_STATIC_METHOD(Wnd*, GetDesktop, GetDesktopWindow, 0, ())
@@ -121,6 +138,10 @@ namespace cw32
 		DECLARE_STATIC_METHOD(BOOL, EnumerateThread, EnumThreadWindows, 12, (DWORD threadId, ENUMWINDOWSPROC callback, LPARAM parameter))
 		DECLARE_STATIC_METHOD(Wnd*, Create, CreateWindowExW, 48, (DWORD extendedStyle, const WCHAR* className, const WCHAR* windowName, DWORD style, INT x, INT y, INT width, INT height, Wnd* parent, Menu* menu, Instance* instance, void* parameter))
 		DECLARE_STATIC_METHOD(BOOL, AdjustRect, AdjustWindowRectEx, 16, (RECT* rect, DWORD style, BOOL hasMenu, DWORD extendedStyle))
+		DECLARE_STATIC_METHOD(BOOL, AdjustRectForDpi, AdjustWindowRectExForDpi, 20, (RECT* rect, DWORD style, BOOL hasMenu, DWORD extendedStyle, UINT dpi))
+		DECLARE_STATIC_METHOD(INT, GetSystemMetrics, GetSystemMetrics, 4, (INT index))
+		DECLARE_STATIC_METHOD(UINT, GetDpiForSystem, GetDpiForSystem, 0, ())
+		DECLARE_STATIC_METHOD(UINT, RegisterMessage, RegisterWindowMessageW, 4, (const WCHAR* name))
 		DECLARE_METHOD(INT, MessageBox, MessageBoxW, 16, (const WCHAR* text, const WCHAR* caption, UINT type))
 		DECLARE_METHOD(INT, MessageBoxEx, MessageBoxExW, 20, (const WCHAR* text, const WCHAR* caption, UINT type, WORD languageId))
 		DECLARE_STATIC_METHOD(Wnd*, CreateDialog, CreateDialogParamW, 20, (Instance* instance, const WCHAR* templateName, Wnd* parent, void* dialogProcedure, LPARAM parameter))

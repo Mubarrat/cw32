@@ -67,6 +67,18 @@ if(CW32_BUILD_TESTS)
 	add_executable(cw32_test_layouts tests/test_layouts.cpp)
 	target_link_libraries(cw32_test_layouts PRIVATE cw32::cw32)
 	add_test(NAME cw32_test_layouts COMMAND cw32_test_layouts)
+
+	add_executable(cw32_test_mvvm_di_themer tests/test_mvvm_di_themer.cpp)
+	target_link_libraries(cw32_test_mvvm_di_themer PRIVATE cw32::cw32)
+	add_test(NAME cw32_test_mvvm_di_themer COMMAND cw32_test_mvvm_di_themer)
+
+	add_executable(cw32_test_wnd_props_wbem tests/test_wnd_props_wbem.cpp)
+	target_link_libraries(cw32_test_wnd_props_wbem PRIVATE cw32::cw32)
+	add_test(NAME cw32_test_wnd_props_wbem COMMAND cw32_test_wnd_props_wbem)
+
+	add_executable(cw32_test_sdk_coverage tests/sdk_coverage.cpp)
+	target_link_libraries(cw32_test_sdk_coverage PRIVATE cw32::cw32)
+	add_test(NAME cw32_test_sdk_coverage COMMAND cw32_test_sdk_coverage)
 endif()
 
 include(GNUInstallDirs)

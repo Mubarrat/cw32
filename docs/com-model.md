@@ -1,13 +1,17 @@
 # Object and interface model
 
-`cw32` provides two deliberately separate object models.
+`cw32` provides two deliberately separate object models, plus SDK-free COM ABI
+declarations for DirectComposition and WBEM/WMI.
 
 ## Windows COM ABI: `cw32::com`
 
 Include `<com/win32.h>` for the COM-compatible model. `<com.h>` remains a
-compatibility include and is also included by `<cw32.h>`. The model defines
-SDK-independent ABI declarations in `com/abi.h` and restores the
-original higher-level framework:
+compatibility include and is also included by `<cw32.h>`. `com/abi.h` owns
+SDK-independent ABI declarations for `IUnknown`, `IClassFactory`,
+`IStream`, `IMarshal`, `IInspectable`, weak references, DirectComposition
+visual/surface/device interfaces, and WBEM interfaces.
+
+The higher-level framework provides:
 
 - `Chain` and `Implement` for interface inheritance and `QueryInterface`;
 - `com_ptr` and `weak_ptr` for owning and weak references;
@@ -22,32 +26,30 @@ identity, `HRESULT`, and `__stdcall`. For example:
 
 ```cpp
 struct __declspec(uuid("12345678-1234-1234-1234-1234567890AB")) IExample
-	: cw32::com::IUnknown
+    : cw32::com::IUnknown
 {
-	virtual HRESULT __stdcall GetValue(INT* value) noexcept = 0;
+    virtual HRESULT __stdcall GetValue(INT* value) noexcept = 0;
 };
 
 class Example final
-	: public cw32::com::Implement<Example, IExample>
+    : public cw32::com::Implement<Example, IExample>
 {
-	// Implement the interface and provide AddRef/Release,
-	// or host it through cw32::com::HeapObject<Example>.
+    // Implement the interface and provide AddRef/Release,
+    // or host it through cw32::com::HeapObject<Example>.
 };
 ```
 
-The declarations do not include Windows SDK headers. They are intended to be
-ABI-compatible declarations, not a replacement for COM activation, apartment
-management, registration, or all Windows SDK COM interfaces. The supplied
-`IInspectable`/weak-reference declarations cover the interfaces needed by the
-weak-reference implementation.
+The declarations do not include Windows SDK headers. They are ABI-compatible
+declarations, not a replacement for COM activation, apartment management,
+registration, or every Windows SDK COM interface.
 
 ### Custom marshaling and RPC
 
-Include `<com/marshal.h>` for explicit byte codecs, `IStream`-based by-value reconstruction,
-in-process reference packets, object-token tables, versioned RPC frames, and
-byte transports. `marshal_traits<T>` and `rpc_traits<Interface>` are explicit
-extension points: arbitrary C++ object state and interface method signatures
-are not reflectable in standard C++23. The provided named-pipe transport
+Include `<com/marshal.h>` for explicit byte codecs, `IStream`-based by-value
+reconstruction, in-process reference packets, object-token tables, versioned RPC
+frames, and byte transports. `marshal_traits<T>` and `rpc_traits<Interface>` are
+explicit extension points: arbitrary C++ object state and interface method
+signatures are not reflectable in standard C++23. The named-pipe transport
 transports frames without using COM activation or `ole32`. A caller declares a
 `rpc_signature<Interface, MethodId, Args...>` and invokes decoded requests
 through `dispatch_request`; method IDs and argument order remain application
@@ -57,12 +59,20 @@ protocol responsibilities.
 manually driven in-process pointer packets only; it is not registered with
 `ole32`, and therefore is not an OS-activated marshaler for `CoMarshalInterface`.
 
+### WBEM/WMI ABI
+
+`<cw32/wbem.h>` declares `IWbemLocator`, `IWbemServices`, `IWbemClassObject`,
+`IEnumWbemClassObject`, `VARIANT`, and GUID constants without `<wbemidl.h>`.
+`StaticBstr` stores the BSTR length prefix and UTF-16 payload in `.rdata` at
+compile time; `WmiSession`/`WmiQuery` use the COM ABI for actual WMI calls and
+clear retrieved variants with `VariantClear`.
+
 ## Private interface ABI: `cw32::object` and `cw32::nt`
 
 Include `<com/core.h>` for an ABI-neutral object model. `cw32::nt` re-exports
-the core templates so private NT-facing interfaces can use familiar object
-techniques without inheriting `IUnknown`, using GUIDs, returning `HRESULT`, or
-using COM's calling convention.
+the core templates so private NT-facing interfaces can use object techniques
+without inheriting `IUnknown`, using GUIDs, returning `HRESULT`, or using COM's
+calling convention.
 
 Private interfaces inherit `virtual cw32::nt::IObject`. Their identity is a
 compile-time interface key rather than a GUID:
@@ -70,24 +80,24 @@ compile-time interface key rather than a GUID:
 ```cpp
 struct IHandle : virtual cw32::nt::IObject
 {
-	virtual NTSTATUS QueryInformation(void* buffer) noexcept = 0;
+    virtual NTSTATUS QueryInformation(void* buffer) noexcept = 0;
 };
 
 struct IObjectType : virtual cw32::nt::IObject
 {
-	virtual ULONG_PTR TypeId() noexcept = 0;
+    virtual ULONG_PTR TypeId() noexcept = 0;
 };
 
 class HandleImpl
-	: public cw32::nt::Implement<HandleImpl, IHandle, IObjectType>
+    : public cw32::nt::Implement<HandleImpl, IHandle, IObjectType>
 {
-	// Implement the methods and AddRef/Release.
+    // Implement the methods and AddRef/Release.
 };
 
 auto handle = cw32::nt::make<HandleImpl>();
 void* result = nullptr;
 const bool found = handle->QueryInterface(
-	cw32::nt::interface_key<IObjectType>(), &result);
+    cw32::nt::interface_key<IObjectType>(), &result);
 ```
 
 The private model supports interface chains, multiple interfaces, intrusive

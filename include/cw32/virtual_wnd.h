@@ -147,6 +147,18 @@ namespace cw32
 			return true;
 		}
 
+		[[nodiscard]] void* AllocateBytes(SIZE_T bytes, SIZE_T alignment = alignof(void*)) noexcept
+		{
+			if (!memory_ || bytes == 0 || alignment == 0) return nullptr;
+			const auto mask = alignment - 1u;
+			if ((alignment & mask) != 0) return nullptr;
+			const auto aligned = (offset_ + mask) & ~mask;
+			if (aligned > capacity_ || bytes > capacity_ - aligned) return nullptr;
+			void* result = static_cast<std::byte*>(memory_) + aligned;
+			offset_ = aligned + bytes;
+			return result;
+		}
+
 		[[nodiscard]] VirtualWnd* Allocate() noexcept
 		{
 			if (!memory_)

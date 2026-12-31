@@ -36,15 +36,20 @@ planned architecture; do not describe a planned subsystem as implemented.
 
 ## Current status versus target architecture
 
-The current repository is an experimental seed. It does not yet implement the
-entire architecture described in the roadmap. In particular, do not claim that
-all Win32 declarations, virtual-window behavior, routed events, native controls,
-compile-time WBEM, or the complete layout/rendering pipeline are finished.
+The current repository is a header-only manual-seed projection with windowing,
+routed events, mixed Z-order, stack layout, split containers, reactive
+properties/MVVM helpers, compile-time DI, theming, native control property
+proxies, and SDK-free WBEM/WMI support implemented and tested. It does not yet
+implement the entire Windows SDK surface or full native runtime validation of
+all listed architectures. In particular, do not claim that all Win32
+declarations, all native control implementations, or complete DPI/focus/
+accessibility/rendering validation are finished.
 
-The intended architecture is documented in [`docs/architecture-roadmap.md`](docs/architecture-roadmap.md).
-When contributing to a planned subsystem, keep the implementation and tests
-scoped to the milestone actually delivered, and update the roadmap's status
-when evidence supports a change.
+The intended architecture and current status are documented in
+[`docs/architecture-roadmap.md`](docs/architecture-roadmap.md) and
+[`docs/sdk-coverage.md`](docs/sdk-coverage.md). When contributing to a planned
+subsystem, keep the implementation and tests scoped to the milestone actually
+delivered, and update the roadmap/status when evidence supports a change.
 
 ## Development environment
 

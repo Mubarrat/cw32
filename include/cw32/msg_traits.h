@@ -28,6 +28,9 @@ namespace cw32
 	inline constexpr UINT WM_DESTROY = 0x0002;
 	inline constexpr UINT WM_MOVE = 0x0003;
 	inline constexpr UINT WM_SIZE = 0x0005;
+	inline constexpr UINT WM_SETTEXT = 0x000c;
+	inline constexpr UINT WM_GETTEXT = 0x000d;
+	inline constexpr UINT WM_GETTEXTLENGTH = 0x000e;
 	inline constexpr UINT WM_SETFOCUS = 0x0007;
 	inline constexpr UINT WM_KILLFOCUS = 0x0008;
 	inline constexpr UINT WM_PAINT = 0x000f;
@@ -43,6 +46,8 @@ namespace cw32
 	inline constexpr UINT WM_NOTIFY = 0x004e;
 	inline constexpr UINT WM_COMMAND = 0x0111;
 	inline constexpr UINT WM_TIMER = 0x0113;
+	inline constexpr UINT WM_HSCROLL = 0x0114;
+	inline constexpr UINT WM_VSCROLL = 0x0115;
 	inline constexpr UINT WM_KEYDOWN = 0x0100;
 	inline constexpr UINT WM_KEYUP = 0x0101;
 	inline constexpr UINT WM_CHAR = 0x0102;
@@ -54,6 +59,22 @@ namespace cw32
 	inline constexpr UINT WM_RBUTTONUP = 0x0205;
 	inline constexpr UINT WM_MOUSEWHEEL = 0x020a;
 	inline constexpr UINT WM_DPICHANGED = 0x02e0;
+	inline constexpr UINT EN_CHANGE = 0x0300;
+	inline constexpr UINT EN_UPDATE = 0x0400;
+	inline constexpr UINT CBN_SELCHANGE = 1;
+	inline constexpr UINT CBN_EDITCHANGE = 5;
+	inline constexpr UINT BM_GETCHECK = 0x00f0;
+	inline constexpr UINT BM_SETCHECK = 0x00f1;
+	inline constexpr UINT BST_UNCHECKED = 0;
+	inline constexpr UINT BST_CHECKED = 1;
+	inline constexpr INT SB_HORZ = 0;
+	inline constexpr INT SB_VERT = 1;
+	inline constexpr UINT SIF_RANGE = 0x0001;
+	inline constexpr UINT SIF_PAGE = 0x0002;
+	inline constexpr UINT SIF_POS = 0x0004;
+	inline constexpr UINT SIF_ALL = SIF_RANGE | SIF_PAGE | SIF_POS;
+	inline constexpr INT SW_HIDE = 0;
+	inline constexpr INT SW_SHOW = 5;
 	inline constexpr UINT WM_APP = 0x8000;
 	inline constexpr UINT BN_CLICKED = 0;
 
