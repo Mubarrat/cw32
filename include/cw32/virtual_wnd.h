@@ -33,7 +33,11 @@ namespace cw32
 	{
 		VirtualProc proc{};
 		void* self{};
-		ATOM typeAtom{};
+		union
+		{
+			WNDPROC previousProc{};
+			ZOrderHost* zorderHost;
+		};
 		const void* typeToken{};
 		Wnd* hostHwnd{};
 		Wnd* promotedHwnd{};
@@ -43,12 +47,8 @@ namespace cw32
 		RECT bounds{};
 		DWORD style{};
 		INT savedDc{};
+		ATOM typeAtom{};
 		bool requiresHwnd{};
-		union
-		{
-			WNDPROC previousProc{};
-			ZOrderHost* zorderHost;
-		};
 
 		[[nodiscard]] operator Wnd*() noexcept
 		{

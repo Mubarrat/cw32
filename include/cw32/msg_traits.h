@@ -49,6 +49,7 @@ namespace cw32
 	inline constexpr UINT WM_MOUSEMOVE = 0x0200;
 	inline constexpr UINT WM_LBUTTONDOWN = 0x0201;
 	inline constexpr UINT WM_LBUTTONUP = 0x0202;
+	inline constexpr UINT WM_LBUTTONDBLCLK = 0x0203;
 	inline constexpr UINT WM_RBUTTONDOWN = 0x0204;
 	inline constexpr UINT WM_RBUTTONUP = 0x0205;
 	inline constexpr UINT WM_MOUSEWHEEL = 0x020a;
@@ -66,7 +67,7 @@ namespace cw32
 		WM_NCCREATE, WM_CREATE, WM_DESTROY, WM_NCDESTROY, WM_SIZE, WM_MOVE, WM_NCHITTEST,
 		WM_PAINT, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_COMMAND,
 		WM_NOTIFY, WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_MOUSEMOVE, WM_LBUTTONDOWN,
-		WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_MOUSEWHEEL, WM_SETFOCUS,
+		WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_MOUSEWHEEL, WM_SETFOCUS,
 		WM_KILLFOCUS, WM_TIMER, WM_SETCURSOR, WM_SETTINGCHANGE, WM_DPICHANGED, WM_CLOSE>;
 
 	template<UINT Id, UINT Code>
@@ -345,6 +346,7 @@ namespace cw32
 		template<class Self> static constexpr bool CanHandle = Id == WM_LBUTTONDOWN
 			? requires(Self& self, UINT keys, INT x, INT y) { self.OnLButtonDown(keys, x, y); }
 			: Id == WM_LBUTTONUP ? requires(Self& self, UINT keys, INT x, INT y) { self.OnLButtonUp(keys, x, y); }
+			: Id == WM_LBUTTONDBLCLK ? requires(Self& self, UINT keys, INT x, INT y) { self.OnLButtonDblClk(keys, x, y); }
 			: Id == WM_RBUTTONDOWN ? requires(Self& self, UINT keys, INT x, INT y) { self.OnRButtonDown(keys, x, y); }
 			: requires(Self& self, UINT keys, INT x, INT y) { self.OnRButtonUp(keys, x, y); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM wp, LPARAM lp) noexcept
@@ -352,6 +354,7 @@ namespace cw32
 			const auto keys = static_cast<UINT>(wp); const auto x = GET_X_LPARAM(lp); const auto y = GET_Y_LPARAM(lp);
 			if constexpr (Id == WM_LBUTTONDOWN && requires { self.OnLButtonDown(keys, x, y); }) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnLButtonDown(keys, x, y); });
 			else if constexpr (Id == WM_LBUTTONUP && requires { self.OnLButtonUp(keys, x, y); }) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnLButtonUp(keys, x, y); });
+			else if constexpr (Id == WM_LBUTTONDBLCLK && requires { self.OnLButtonDblClk(keys, x, y); }) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnLButtonDblClk(keys, x, y); });
 			else if constexpr (Id == WM_RBUTTONDOWN && requires { self.OnRButtonDown(keys, x, y); }) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnRButtonDown(keys, x, y); });
 			else if constexpr (Id == WM_RBUTTONUP && requires { self.OnRButtonUp(keys, x, y); }) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnRButtonUp(keys, x, y); });
 			else return MsgResult::Unhandled();
@@ -359,6 +362,7 @@ namespace cw32
 	};
 	template<> struct MsgTraits<WM_LBUTTONDOWN> : ButtonMsgTraits<WM_LBUTTONDOWN> {};
 	template<> struct MsgTraits<WM_LBUTTONUP> : ButtonMsgTraits<WM_LBUTTONUP> {};
+	template<> struct MsgTraits<WM_LBUTTONDBLCLK> : ButtonMsgTraits<WM_LBUTTONDBLCLK> {};
 	template<> struct MsgTraits<WM_RBUTTONDOWN> : ButtonMsgTraits<WM_RBUTTONDOWN> {};
 	template<> struct MsgTraits<WM_RBUTTONUP> : ButtonMsgTraits<WM_RBUTTONUP> {};
 

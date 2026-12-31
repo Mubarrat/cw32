@@ -19,10 +19,11 @@
 #include "dwmapi/dwm.h"
 #include "ws2_32/socket.h"
 
-#include "window.h"
-
 #include "cw32/wnd.h"
 #include "cw32/msg_traits.h"
 #include "cw32/wnd_impl.h"
 #include "cw32/routed_event.h"
 #include "cw32/zorder_host.h"
+#include "cw32/layout.h"
+#include "cw32/layouts.h"
+#include "cw32/split_container.h"
