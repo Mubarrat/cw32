@@ -32,6 +32,22 @@
 			}
 		},
 		{
+			"name": "windows-msvc-tests",
+			"displayName": "Windows (MSVC + Tests)",
+			"description": "Windows configuration using MSVC cl.exe with tests enabled",
+			"generator": "Ninja",
+			"binaryDir": "${sourceDir}/build/windows-msvc-tests",
+			"condition": {
+				"type": "equals",
+				"lhs": "${hostSystemName}",
+				"rhs": "Windows"
+			},
+			"cacheVariables": {
+				"CMAKE_CXX_COMPILER": "cl",
+				"CW32_BUILD_TESTS": "ON"
+			}
+		},
+		{
 			"name": "windows-sdk",
 			"displayName": "Windows (Clang-cl + SDK)",
 			"description": "Windows configuration with Windows SDK header inventory",
@@ -67,6 +83,10 @@
 		{
 			"name": "windows-clang-tests",
 			"configurePreset": "windows-clang-tests"
+		},
+		{
+			"name": "windows-msvc-tests",
+			"configurePreset": "windows-msvc-tests"
 		},
 		{
 			"name": "windows-sdk",

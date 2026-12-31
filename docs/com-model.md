@@ -4,8 +4,9 @@
 
 ## Windows COM ABI: `cw32::com`
 
-Include `<com.h>` (also included by `<cw32.h>`) for the COM-compatible model.
-It defines SDK-independent ABI declarations in `com/abi.h` and restores the
+Include `<com/win32.h>` for the COM-compatible model. `<com.h>` remains a
+compatibility include and is also included by `<cw32.h>`. The model defines
+SDK-independent ABI declarations in `com/abi.h` and restores the
 original higher-level framework:
 
 - `Chain` and `Implement` for interface inheritance and `QueryInterface`;
@@ -36,9 +37,25 @@ class Example final
 
 The declarations do not include Windows SDK headers. They are intended to be
 ABI-compatible declarations, not a replacement for COM activation, apartment
-management, marshaling, proxies/stubs, registration, or all Windows SDK COM
-interfaces. The supplied `IInspectable`/weak-reference declarations cover the
-interfaces needed by the restored weak-reference implementation.
+management, registration, or all Windows SDK COM interfaces. The supplied
+`IInspectable`/weak-reference declarations cover the interfaces needed by the
+weak-reference implementation.
+
+### Custom marshaling and RPC
+
+Include `<com/marshal.h>` for explicit byte codecs, `IStream`-based by-value reconstruction,
+in-process reference packets, object-token tables, versioned RPC frames, and
+byte transports. `marshal_traits<T>` and `rpc_traits<Interface>` are explicit
+extension points: arbitrary C++ object state and interface method signatures
+are not reflectable in standard C++23. The provided named-pipe transport
+transports frames without using COM activation or `ole32`. A caller declares a
+`rpc_signature<Interface, MethodId, Args...>` and invokes decoded requests
+through `dispatch_request`; method IDs and argument order remain application
+protocol responsibilities.
+
+`IMarshal` is declared with the Windows COM ABI. `inproc_marshaler` supports
+manually driven in-process pointer packets only; it is not registered with
+`ole32`, and therefore is not an OS-activated marshaler for `CoMarshalInterface`.
 
 ## Private interface ABI: `cw32::object` and `cw32::nt`
 

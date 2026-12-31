@@ -15,6 +15,8 @@
 namespace cw32::object
 {
 	using reference_count = std::uint32_t;
+	static_assert(std::atomic<reference_count>::is_always_lock_free,
+		"cw32::object requires lock-free 32-bit reference counts.");
 
 	struct IObject
 	{
@@ -373,7 +375,7 @@ namespace cw32::object
 	};
 
 	template<class Impl, class Arena>
-	class ArenaObject : public Impl
+	class ArenaObject final : public Impl
 	{
 		Arena* arena_;
 		std::atomic<reference_count> references_{1};
@@ -427,7 +429,7 @@ namespace cw32::object
 	};
 
 	template<class TearOffImpl, class Owner>
-	class TearOffObject : public TearOffImpl
+	class TearOffObject final : public TearOffImpl
 	{
 		Owner* owner_;
 		std::atomic<reference_count> references_{1};

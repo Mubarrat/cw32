@@ -72,6 +72,37 @@ namespace cw32::com
 		virtual HRESULT __stdcall Clone(IStream** stream) noexcept = 0;
 	};
 
+	struct __declspec(uuid("00000003-0000-0000-C000-000000000046")) IMarshal : IUnknown
+	{
+		virtual HRESULT __stdcall GetUnmarshalClass(
+			REFIID interfaceId,
+			void* object,
+			DWORD destinationContext,
+			void* destinationContextData,
+			DWORD marshalFlags,
+			CLSID* classId) noexcept = 0;
+		virtual HRESULT __stdcall GetMarshalSizeMax(
+			REFIID interfaceId,
+			void* object,
+			DWORD destinationContext,
+			void* destinationContextData,
+			DWORD marshalFlags,
+			DWORD* size) noexcept = 0;
+		virtual HRESULT __stdcall MarshalInterface(
+			IStream* stream,
+			REFIID interfaceId,
+			void* object,
+			DWORD destinationContext,
+			void* destinationContextData,
+			DWORD marshalFlags) noexcept = 0;
+		virtual HRESULT __stdcall UnmarshalInterface(
+			IStream* stream,
+			REFIID interfaceId,
+			void** object) noexcept = 0;
+		virtual HRESULT __stdcall ReleaseMarshalData(IStream* stream) noexcept = 0;
+		virtual HRESULT __stdcall DisconnectObject(DWORD reserved) noexcept = 0;
+	};
+
 	struct __declspec(uuid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90")) IInspectable : IUnknown
 	{
 		virtual HRESULT __stdcall GetIids(ULONG* count, GUID** iids) noexcept = 0;

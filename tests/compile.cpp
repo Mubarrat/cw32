@@ -1,6 +1,7 @@
 #include <cw32.h>
 #include <type_traits>
 #include <com.h>
+#include <com/win32.h>
 #include <com/core.h>
 
 using namespace cw32;
@@ -97,6 +98,7 @@ static_assert(std::is_class_v<cw32::com::IUnknown>);
 static_assert(std::is_class_v<cw32::com::IWeakReference>);
 static_assert(std::is_class_v<cw32::com::IWeakReferenceSource>);
 static_assert(std::is_class_v<cw32::com::IStream>);
+static_assert(std::is_class_v<cw32::com::IMarshal>);
 static_assert(std::is_same_v<decltype(&cw32::com::IUnknown::AddRef), ULONG (cw32::com::IUnknown::*)() noexcept>);
 
 struct TestArena
@@ -142,8 +144,13 @@ int main()
 	cw32::com::com_ptr<cw32::com::IWeakReference> weakReference;
 	if (weakSource->GetWeakReference(weakReference.put()) != cw32::com::S_OK)
 		return 7;
+	void* weakUnknown = nullptr;
+	if (weakReference->QueryInterface(__uuidof(cw32::com::IUnknown), &weakUnknown) != cw32::com::S_OK ||
+		weakUnknown != static_cast<cw32::com::IUnknown*>(weakReference.get()))
+		return 8;
+	static_cast<cw32::com::IUnknown*>(weakUnknown)->Release();
 	cw32::com::com_ptr<cw32::com::IInspectable> resolved;
 	if (weakReference->Resolve(__uuidof(cw32::com::IInspectable), resolved.put()) != cw32::com::S_OK || !resolved)
-		return 8;
+		return 9;
 	return 0;
 }

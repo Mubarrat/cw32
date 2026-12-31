@@ -9,9 +9,10 @@ if(NOT WIN32)
 	message(FATAL_ERROR "cw32 supports Windows only.")
 endif()
 
-if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
-	OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-	message(FATAL_ERROR "cw32 requires clang-cl. MSVC cl.exe and other compilers are unsupported.")
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
+	AND NOT (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+		AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+	message(FATAL_ERROR "cw32 requires MSVC cl.exe or clang-cl in MSVC-compatible mode.")
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)
@@ -24,6 +25,10 @@ add_library(cw32 INTERFACE)
 add_library(cw32::cw32 ALIAS cw32)
 
 target_compile_features(cw32 INTERFACE cxx_std_23)
+
+if(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+	target_compile_options(cw32 INTERFACE /W4 /WX)
+endif()
 
 target_include_directories(cw32 INTERFACE
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -42,6 +47,10 @@ if(CW32_BUILD_TESTS)
 	add_executable(cw32_private_object_tests tests/private-object.cpp)
 	target_link_libraries(cw32_private_object_tests PRIVATE cw32::cw32)
 	add_test(NAME cw32_private_object_tests COMMAND cw32_private_object_tests)
+
+	add_executable(cw32_marshal_tests tests/marshal.cpp)
+	target_link_libraries(cw32_marshal_tests PRIVATE cw32::cw32)
+	add_test(NAME cw32_marshal_tests COMMAND cw32_marshal_tests)
 
 	add_executable(cw32_test_virtual_wnd tests/test_virtual_wnd.cpp)
 	target_link_libraries(cw32_test_virtual_wnd PRIVATE cw32::cw32)
