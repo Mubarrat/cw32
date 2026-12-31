@@ -22,6 +22,8 @@ namespace cw32
 		[[nodiscard]] VirtualWnd* AsVirtual() noexcept;
 		[[nodiscard]] const VirtualWnd* AsVirtual() const noexcept;
 		[[nodiscard]] Wnd* AsHwnd() noexcept;
+		template<class Derived> [[nodiscard]] Derived* As() noexcept;
+		template<class Derived> [[nodiscard]] const Derived* As() const noexcept;
 
 		BOOL Show(INT command) noexcept;
 		BOOL InvalidateRect(const RECT* rect = nullptr, BOOL erase = 0) noexcept;

@@ -32,6 +32,24 @@
 			}
 		},
 		{
+			"name": "windows-clang-x86-tests",
+			"displayName": "Windows (Clang-cl x86 + Tests)",
+			"inherits": "windows-clang-tests",
+			"binaryDir": "${sourceDir}/build/windows-clang-x86-tests",
+			"cacheVariables": {
+				"CMAKE_CXX_COMPILER_TARGET": "i686-pc-windows-msvc"
+			}
+		},
+		{
+			"name": "windows-clang-arm64-tests",
+			"displayName": "Windows (Clang-cl ARM64 + Tests)",
+			"inherits": "windows-clang-tests",
+			"binaryDir": "${sourceDir}/build/windows-clang-arm64-tests",
+			"cacheVariables": {
+				"CMAKE_CXX_COMPILER_TARGET": "aarch64-pc-windows-msvc"
+			}
+		},
+		{
 			"name": "windows-msvc-tests",
 			"displayName": "Windows (MSVC + Tests)",
 			"description": "Windows configuration using MSVC cl.exe with tests enabled",
@@ -83,6 +101,14 @@
 		{
 			"name": "windows-clang-tests",
 			"configurePreset": "windows-clang-tests"
+		},
+		{
+			"name": "windows-clang-x86-tests",
+			"configurePreset": "windows-clang-x86-tests"
+		},
+		{
+			"name": "windows-clang-arm64-tests",
+			"configurePreset": "windows-clang-arm64-tests"
 		},
 		{
 			"name": "windows-msvc-tests",

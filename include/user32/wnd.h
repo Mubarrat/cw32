@@ -5,6 +5,9 @@
 namespace cw32
 {
 	DECLARE_HANDLE_WRAPPER(Wnd,
+		template<class Derived> [[nodiscard]] Derived* As() noexcept;
+		template<class Derived> [[nodiscard]] const Derived* As() const noexcept;
+
 		// Lifetime, visibility and state: native HWND is the first argument.
 		DECLARE_METHOD(BOOL, Destroy, DestroyWindow, 4, ())
 		DECLARE_METHOD(BOOL, Close, CloseWindow, 4, ())
@@ -95,10 +98,6 @@ namespace cw32
 		DECLARE_METHOD(HRESULT, SHGetSpecialFolderLocation, SHGetSpecialFolderLocation, 12, (INT folder, void** itemIdList))
 		DECLARE_METHOD(HRESULT, SHGetFolderPathW, SHGetFolderPathW, 20, (INT folder, KernelObject* token, DWORD flags, WCHAR* path))
 		DECLARE_METHOD(ULONG, SHChangeNotifyRegister, SHChangeNotifyRegister, 24, (INT sources, LONG events, UINT message, INT entryCount, const void* entries))
-		DECLARE_METHOD(BOOL, SetSubclass, SetWindowSubclass, 16, (void* procedure, UINT_PTR subclassId, DWORD_PTR referenceData))
-		DECLARE_METHOD(BOOL, GetSubclass, GetWindowSubclass, 16, (void* procedure, UINT_PTR subclassId, DWORD_PTR* referenceData))
-		DECLARE_METHOD(BOOL, RemoveSubclass, RemoveWindowSubclass, 12, (void* procedure, UINT_PTR subclassId))
-		DECLARE_METHOD(LRESULT, DefSubclassProc, DefSubclassProc, 16, (UINT message, WPARAM wParam, LPARAM lParam))
 		DECLARE_METHOD(HRESULT, SetTheme, SetWindowTheme, 12, (const WCHAR* subAppName, const WCHAR* subIdList))
 		DECLARE_METHOD(HRESULT, SetThemeAttribute, SetWindowThemeAttribute, 16, (DWORD attribute, void* attributeData, DWORD attributeSize))
 		DECLARE_METHOD(HRESULT, DwmExtendFrameIntoClientArea, DwmExtendFrameIntoClientArea, 8, (const void* margins))

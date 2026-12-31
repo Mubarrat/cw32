@@ -166,6 +166,35 @@ namespace cw32
 		const WCHAR* className;
 		DWORD extendedStyle;
 	};
+	struct MINMAXINFO
+	{
+		POINT reserved;
+		POINT maxSize;
+		POINT maxPosition;
+		POINT minTrackSize;
+		POINT maxTrackSize;
+	};
+	struct NMHDR
+	{
+		Wnd* hwndFrom;
+		UINT_PTR idFrom;
+		UINT code;
+	};
+	struct WNDCLASSEXW
+	{
+		UINT cbSize;
+		UINT style;
+		WNDPROC lpfnWndProc;
+		INT cbClsExtra;
+		INT cbWndExtra;
+		Instance* hInstance;
+		Icon* hIcon;
+		Cursor* hCursor;
+		Brush* hbrBackground;
+		const WCHAR* lpszMenuName;
+		const WCHAR* lpszClassName;
+		Icon* hIconSm;
+	};
 
 	static_assert(sizeof(BOOL) == 4);
 	static_assert(sizeof(DWORD) == 4);
@@ -174,4 +203,7 @@ namespace cw32
 	static_assert(sizeof(RECT) == 16);
 	static_assert(sizeof(GUID) == 16);
 	static_assert(sizeof(WCHAR) == 2, "Windows wchar_t must be 16-bit");
+	static_assert(sizeof(WNDCLASSEXW) == (sizeof(void*) == 8 ? 80 : 48));
+	static_assert(sizeof(MINMAXINFO) == 40);
+	static_assert(sizeof(NMHDR) == (sizeof(void*) == 8 ? 24 : 12));
 }

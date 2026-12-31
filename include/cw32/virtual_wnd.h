@@ -32,6 +32,8 @@ namespace cw32
 	{
 		VirtualProc proc{};
 		void* self{};
+		ATOM typeAtom{};
+		const void* typeToken{};
 		Wnd* hostHwnd{};
 		Wnd* promotedHwnd{};
 		VirtualWnd* parent{};

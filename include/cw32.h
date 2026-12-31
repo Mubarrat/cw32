@@ -22,3 +22,5 @@
 #include "window.h"
 
 #include "cw32/wnd.h"
+#include "cw32/msg_traits.h"
+#include "cw32/wnd_impl.h"
