@@ -12,6 +12,7 @@ extern "C" char __ImageBase;
 
 namespace cw32
 {
+	class ZOrderHost;
 	inline constexpr DWORD virtual_mem_commit = 0x1000;
 	inline constexpr DWORD virtual_mem_reserve = 0x2000;
 	inline constexpr DWORD virtual_mem_release = 0x8000;
@@ -43,7 +44,11 @@ namespace cw32
 		DWORD style{};
 		INT savedDc{};
 		bool requiresHwnd{};
-		WNDPROC previousProc{};
+		union
+		{
+			WNDPROC previousProc{};
+			ZOrderHost* zorderHost;
+		};
 
 		[[nodiscard]] operator Wnd*() noexcept
 		{
@@ -108,6 +113,8 @@ namespace cw32
 		[[nodiscard]] bool Demote(bool force = false) noexcept;
 		static LRESULT __stdcall PromotedWndProc(Wnd* window, UINT message, WPARAM wParam, LPARAM lParam) noexcept;
 	};
+
+	[[nodiscard]] BOOL InvalidateForegroundVirtual(VirtualWnd* window, const RECT* rect) noexcept;
 
 	// The requested field set cannot fit in one 64-byte line on 64-bit:
 	// seven pointers + RECT + scalar state already require 84 bytes before
@@ -206,6 +213,7 @@ namespace cw32
 		if (!IsVirtual()) return AsHwnd()->InvalidateRect(rect, erase);
 		auto* vw = AsVirtual();
 		if (vw->promotedHwnd) return reinterpret_cast<IWnd*>(vw->promotedHwnd)->InvalidateRect(rect, erase);
+		if (vw->zorderHost && InvalidateForegroundVirtual(vw, rect)) return 1;
 		if (!vw->hostHwnd) return 0;
 		RECT dirty = rect ? *rect : RECT{0, 0, vw->bounds.right - vw->bounds.left, vw->bounds.bottom - vw->bounds.top};
 		dirty.left += vw->bounds.left; dirty.right += vw->bounds.left;

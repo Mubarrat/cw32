@@ -3,7 +3,8 @@
 	"clangd.arguments": [
 		"--compile-commands-dir=${workspaceFolder}/build/windows-clang",
 		"--query-driver=**/clang-cl.exe",
-		"--log=verbose"
+		"--header-insertion=never",
+		"--pch-storage=memory"
 	],
 	"git.alwaysSignOff": true
 }

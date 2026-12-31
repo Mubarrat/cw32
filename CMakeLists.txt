@@ -63,6 +63,10 @@ if(CW32_BUILD_TESTS)
 	add_executable(cw32_test_wnd_impl tests/test_wnd_impl.cpp)
 	target_link_libraries(cw32_test_wnd_impl PRIVATE cw32::cw32)
 	add_test(NAME cw32_test_wnd_impl COMMAND cw32_test_wnd_impl)
+
+	add_executable(cw32_test_routed_and_zorder tests/test_routed_and_zorder.cpp)
+	target_link_libraries(cw32_test_routed_and_zorder PRIVATE cw32::cw32)
+	add_test(NAME cw32_test_routed_and_zorder COMMAND cw32_test_routed_and_zorder)
 endif()
 
 include(GNUInstallDirs)

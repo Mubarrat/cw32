@@ -1,6 +1,8 @@
 #pragma once
 
 #include "msg_traits.h"
+#include "routed_event.h"
+#include "zorder_host.h"
 #include "wnd.h"
 #include "virtual_wnd.h"
 
@@ -152,6 +154,29 @@ namespace cw32
 			}
 			inline static constexpr auto standard = MakeDenseTable();
 
+			template<UINT Id>
+			static MsgResult PreviewThunk(void* object, Wnd* wnd, WPARAM wp, LPARAM lp) noexcept
+				{ return MsgTraits<Id>::InvokePreview(*static_cast<Self*>(object), wnd, wp, lp); }
+
+			static consteval UINT MaxStandardPreview() noexcept
+			{
+				UINT result = 0;
+				((Ids < 0x0400u && MsgTraits<Ids>::template CanPreview<Self> ? result = (Ids > result ? Ids : result) : result), ...);
+				return result;
+			}
+			static constexpr UINT max_standard_preview = MaxStandardPreview();
+			static consteval auto MakeDensePreviewTable() noexcept
+			{
+				std::array<ThunkFn, static_cast<std::size_t>(max_standard_preview) + 1> result{};
+				(([&]
+				{
+					if constexpr (Ids < 0x0400u && MsgTraits<Ids>::template CanPreview<Self>)
+						result[Ids] = &PreviewThunk<Ids>;
+				}()), ...);
+				return result;
+			}
+			inline static constexpr auto standardPreview = MakeDensePreviewTable();
+
 			[[nodiscard]] static MsgResult Invoke(Self& self, Wnd* wnd, UINT message, WPARAM wp, LPARAM lp) noexcept
 			{
 				if (message < standard.size())
@@ -165,6 +190,23 @@ namespace cw32
 				{
 					if constexpr (Ids >= 0x0400u && MsgTraits<Ids>::template CanHandle<Self>)
 						if (!found && message == Ids) { result = MsgTraits<Ids>::Invoke(self, wnd, wp, lp); found = true; }
+				}()), ...);
+				return result;
+			}
+
+			[[nodiscard]] static MsgResult InvokePreview(Self& self, Wnd* wnd, UINT message, WPARAM wp, LPARAM lp) noexcept
+			{
+				if (message < standardPreview.size())
+				{
+					if (const auto thunk = standardPreview[message]) return thunk(&self, wnd, wp, lp);
+					return MsgResult::Unhandled();
+				}
+				MsgResult result = MsgResult::Unhandled();
+				bool found = false;
+				(([&]
+				{
+					if constexpr (Ids >= 0x0400u && MsgTraits<Ids>::template CanPreview<Self>)
+						if (!found && message == Ids) { result = MsgTraits<Ids>::InvokePreview(self, wnd, wp, lp); found = true; }
 				}()), ...);
 				return result;
 			}
@@ -190,6 +232,7 @@ namespace cw32
 	class WndImpl
 	{
 		Wnd* m_wnd_ = nullptr;
+		ZOrderHost zorder_{};
 
 		template<class Self>
 		[[nodiscard]] static const WCHAR* ClassName() noexcept
@@ -248,6 +291,8 @@ namespace cw32
 		WndImpl(const WndImpl&) = delete;
 		WndImpl& operator=(const WndImpl&) = delete;
 		[[nodiscard]] Wnd* Handle() const noexcept { return m_wnd_; }
+		[[nodiscard]] ZOrderHost& ZOrder() noexcept { return zorder_; }
+		[[nodiscard]] const ZOrderHost& ZOrder() const noexcept { return zorder_; }
 
 		template<class Self>
 		[[nodiscard]] Wnd* Create(this Self& self, const CreateParams& params = {}) noexcept
@@ -258,6 +303,7 @@ namespace cw32
 				params.style, params.x, params.y, params.width, params.height, params.parent,
 				params.menu, instance, &self);
 			static_cast<WndImpl&>(self).m_wnd_ = created;
+			if (created) static_cast<WndImpl&>(self).zorder_.Attach(created);
 			return created;
 		}
 
@@ -286,7 +332,17 @@ namespace cw32
 					? CallWindowProcW(WndClassMeta<Self>::originalWndProc, wnd, message, wp, lp)
 					: DefWindowProcW(wnd, message, wp, lp);
 
+			if (auto* context = detail::PreviewContextFor(wnd, message))
+			{
+				const UINT original = detail::PreviewOriginalMessage(wnd, message);
+				const MsgResult preview = detail::MessageDispatch<Self, Messages>::InvokePreview(*self, wnd, original, wp, lp);
+				if (preview.handled) { context->handled = true; context->result = preview.value; }
+				return preview.value;
+			}
+
 			const MsgResult result = detail::MessageDispatch<Self, Messages>::Invoke(*self, wnd, message, wp, lp);
+			if (auto* context = detail::NormalContextFor(wnd, message))
+				{ context->handled = result.handled; context->result = result.value; }
 			LRESULT value = result.value;
 			if (WndClassMeta<Self>::originalWndProc)
 			{
@@ -298,6 +354,7 @@ namespace cw32
 
 			if (message == WM_NCDESTROY)
 			{
+				static_cast<WndImpl&>(*self).zorder_.Detach();
 				SetWindowLongPtrW(wnd, WndClassMeta<Self>::selfOffset, 0);
 				static_cast<WndImpl&>(*self).m_wnd_ = nullptr;
 			}
@@ -338,7 +395,17 @@ namespace cw32
 		{
 			if (!node || !node->self) return 0;
 			auto& self = *static_cast<Self*>(node->self);
-			const auto result = detail::MessageDispatch<Self, Messages>::Invoke(self, static_cast<Wnd*>(*node), message, wp, lp);
+			auto* wnd = static_cast<Wnd*>(*node);
+			if (auto* context = detail::PreviewContextFor(wnd, message))
+			{
+				const UINT original = detail::PreviewOriginalMessage(wnd, message);
+				const MsgResult preview = detail::MessageDispatch<Self, Messages>::InvokePreview(self, wnd, original, wp, lp);
+				if (preview.handled) { context->handled = true; context->result = preview.value; }
+				return preview.value;
+			}
+			const auto result = detail::MessageDispatch<Self, Messages>::Invoke(self, wnd, message, wp, lp);
+			if (auto* context = detail::NormalContextFor(wnd, message))
+				{ context->handled = result.handled; context->result = result.value; }
 			return result.handled ? result.value : 0;
 		}
 		template<class Self>
@@ -351,6 +418,11 @@ namespace cw32
 		}
 	public:
 		VirtualWndImpl() noexcept = default;
+		~VirtualWndImpl() noexcept
+		{
+			if (!m_vwnd_.promotedHwnd && m_vwnd_.zorderHost)
+				(void)m_vwnd_.zorderHost->UnregisterVirtualSibling(m_vwnd_);
+		}
 		VirtualWndImpl(const VirtualWndImpl&) = delete;
 		VirtualWndImpl& operator=(const VirtualWndImpl&) = delete;
 		template<class Self>

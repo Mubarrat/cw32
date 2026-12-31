@@ -1,0 +1,18 @@
+CompileFlags:
+  Compiler: clang-cl
+  Add:
+    - -clang:-std=c++23
+    - -Iinclude
+    - -DWIN32
+    - -D_WINDOWS
+    - -DUNICODE
+    - -D_UNICODE
+  Remove:
+    - /Fo*
+    - /Fd*
+    - /Fe*
+    - -clang:-MT*
+    - -clang:-MF*
+
+Diagnostics:
+  UnusedIncludes: None

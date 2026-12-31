@@ -35,6 +35,7 @@ namespace cw32
 	inline constexpr UINT WM_ERASEBKGND = 0x0014;
 	inline constexpr UINT WM_SETTINGCHANGE = 0x001a;
 	inline constexpr UINT WM_SETCURSOR = 0x0020;
+	inline constexpr UINT WM_NCHITTEST = 0x0084;
 	inline constexpr UINT WM_GETMINMAXINFO = 0x0024;
 	inline constexpr UINT WM_NCCREATE = 0x0081;
 	inline constexpr UINT WM_NCDESTROY = 0x0082;
@@ -57,11 +58,12 @@ namespace cw32
 
 	[[nodiscard]] constexpr UINT LOWORD(ULONG_PTR value) noexcept { return static_cast<UINT>(value & 0xffffu); }
 	[[nodiscard]] constexpr UINT HIWORD(ULONG_PTR value) noexcept { return static_cast<UINT>((value >> 16) & 0xffffu); }
+	[[nodiscard]] constexpr INT GET_WHEEL_DELTA_WPARAM(WPARAM value) noexcept { return static_cast<SHORT>(HIWORD(value)); }
 	[[nodiscard]] constexpr INT GET_X_LPARAM(LPARAM value) noexcept { return static_cast<INT>(static_cast<SHORT>(value & 0xffff)); }
 	[[nodiscard]] constexpr INT GET_Y_LPARAM(LPARAM value) noexcept { return static_cast<INT>(static_cast<SHORT>((static_cast<ULONG_PTR>(value) >> 16) & 0xffffu)); }
 
 	using DefaultMessages = MessageList<
-		WM_NCCREATE, WM_CREATE, WM_DESTROY, WM_NCDESTROY, WM_SIZE, WM_MOVE,
+		WM_NCCREATE, WM_CREATE, WM_DESTROY, WM_NCDESTROY, WM_SIZE, WM_MOVE, WM_NCHITTEST,
 		WM_PAINT, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_COMMAND,
 		WM_NOTIFY, WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_MOUSEMOVE, WM_LBUTTONDOWN,
 		WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_MOUSEWHEEL, WM_SETFOCUS,
@@ -95,11 +97,37 @@ namespace cw32
 				else
 			{
 					auto result = std::forward<F>(function)();
-					if constexpr (std::same_as<std::remove_cvref_t<decltype(result)>, MsgResult>)
+					if constexpr (std::same_as<std::remove_cvref_t<decltype(result)>, bool>)
+						return result ? MsgResult::Handled() : MsgResult::Unhandled();
+					else if constexpr (std::same_as<std::remove_cvref_t<decltype(result)>, MsgResult>)
 						return result;
 					else
 						return MsgResult::Handled(static_cast<LRESULT>(result));
 				}
+			}
+			catch (...) { return MsgResult::Unhandled(); }
+		}
+
+		template<class F>
+		[[nodiscard]] MsgResult invoke_preview_handler(F&& function) noexcept
+		{
+			try
+			{
+				if constexpr (std::is_void_v<std::invoke_result_t<F>>)
+				{
+					std::forward<F>(function)();
+					return MsgResult::Handled();
+				}
+				else
+			{
+				auto result = std::forward<F>(function)();
+				if constexpr (std::same_as<std::remove_cvref_t<decltype(result)>, bool>)
+					return result ? MsgResult::Handled() : MsgResult::Unhandled();
+				else if constexpr (std::same_as<std::remove_cvref_t<decltype(result)>, MsgResult>)
+					return result;
+				else
+					return MsgResult::Handled(static_cast<LRESULT>(result));
+			}
 			}
 			catch (...) { return MsgResult::Unhandled(); }
 		}
@@ -151,7 +179,53 @@ namespace cw32
 	}
 
 	template<UINT Id>
-	struct MsgTraits
+	struct PreviewMsgTraits
+	{
+		template<class Self>
+		static constexpr bool CanPreview =
+			(Id == WM_KEYDOWN && (requires(Self& self, UINT vk, LPARAM lp) { self.OnPreviewKeyDown(vk, lp); } || requires(Self& self, Wnd* wnd, UINT vk, LPARAM lp) { self.OnPreviewKeyDown(wnd, vk, lp); })) ||
+			(Id == WM_KEYUP && requires(Self& self, UINT vk, LPARAM lp) { self.OnPreviewKeyUp(vk, lp); }) ||
+			(Id == WM_CHAR && requires(Self& self, WCHAR ch, LPARAM lp) { self.OnPreviewChar(ch, lp); }) ||
+			(Id == WM_LBUTTONDOWN && requires(Self& self, UINT flags, INT x, INT y) { self.OnPreviewLButtonDown(flags, x, y); }) ||
+			(Id == WM_LBUTTONUP && requires(Self& self, UINT flags, INT x, INT y) { self.OnPreviewLButtonUp(flags, x, y); }) ||
+			(Id == WM_RBUTTONDOWN && requires(Self& self, UINT flags, INT x, INT y) { self.OnPreviewRButtonDown(flags, x, y); }) ||
+			(Id == WM_RBUTTONUP && requires(Self& self, UINT flags, INT x, INT y) { self.OnPreviewRButtonUp(flags, x, y); }) ||
+			(Id == WM_MOUSEMOVE && requires(Self& self, UINT flags, INT x, INT y) { self.OnPreviewMouseMove(flags, x, y); }) ||
+			(Id == WM_MOUSEWHEEL && requires(Self& self, INT delta, UINT flags, INT x, INT y) { self.OnPreviewMouseWheel(delta, flags, x, y); }) ||
+			requires(Self& self, Wnd* wnd, WPARAM wp, LPARAM lp) { self.template OnPreview<Id>(wnd, wp, lp); };
+
+		template<class Self>
+		[[nodiscard]] static MsgResult InvokePreview(Self& self, Wnd* wnd, WPARAM wp, LPARAM lp) noexcept
+		{
+			if constexpr (Id == WM_KEYDOWN && requires { self.OnPreviewKeyDown(wnd, static_cast<UINT>(wp), lp); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewKeyDown(wnd, static_cast<UINT>(wp), lp); });
+			else if constexpr (Id == WM_KEYDOWN && requires { self.OnPreviewKeyDown(static_cast<UINT>(wp), lp); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewKeyDown(static_cast<UINT>(wp), lp); });
+			else if constexpr (Id == WM_KEYUP && requires { self.OnPreviewKeyUp(static_cast<UINT>(wp), lp); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewKeyUp(static_cast<UINT>(wp), lp); });
+			else if constexpr (Id == WM_CHAR && requires { self.OnPreviewChar(static_cast<WCHAR>(wp), lp); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewChar(static_cast<WCHAR>(wp), lp); });
+			else if constexpr (Id == WM_LBUTTONDOWN && requires { self.OnPreviewLButtonDown(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewLButtonDown(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (Id == WM_LBUTTONUP && requires { self.OnPreviewLButtonUp(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewLButtonUp(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (Id == WM_RBUTTONDOWN && requires { self.OnPreviewRButtonDown(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewRButtonDown(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (Id == WM_RBUTTONUP && requires { self.OnPreviewRButtonUp(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewRButtonUp(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (Id == WM_MOUSEMOVE && requires { self.OnPreviewMouseMove(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewMouseMove(static_cast<UINT>(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (Id == WM_MOUSEWHEEL && requires { self.OnPreviewMouseWheel(GET_WHEEL_DELTA_WPARAM(wp), LOWORD(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.OnPreviewMouseWheel(GET_WHEEL_DELTA_WPARAM(wp), LOWORD(wp), GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else if constexpr (requires { self.template OnPreview<Id>(wnd, wp, lp); })
+				return detail::invoke_preview_handler([&]() -> decltype(auto) { return self.template OnPreview<Id>(wnd, wp, lp); });
+			else
+				return MsgResult::Unhandled();
+		}
+	};
+
+	template<UINT Id>
+	struct MsgTraits : PreviewMsgTraits<Id>
 	{
 		template<class Self>
 		static constexpr bool CanHandle = requires(Self& self, Wnd* wnd, WPARAM wp, LPARAM lp)
@@ -169,7 +243,7 @@ namespace cw32
 	};
 
 	template<>
-	struct MsgTraits<WM_PAINT>
+	struct MsgTraits<WM_PAINT> : PreviewMsgTraits<WM_PAINT>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self, Wnd* wnd) { self.OnPaint(wnd); } || requires(Self& self) { self.OnPaint(); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd* wnd, WPARAM, LPARAM) noexcept
@@ -181,7 +255,7 @@ namespace cw32
 	};
 
 	template<>
-	struct MsgTraits<WM_SIZE>
+	struct MsgTraits<WM_SIZE> : PreviewMsgTraits<WM_SIZE>
 	{
 		template<class Self> static constexpr bool CanHandle =
 			requires(Self& self, Wnd* wnd, UINT code, INT width, INT height) { self.OnSize(wnd, code, width, height); } ||
@@ -197,7 +271,7 @@ namespace cw32
 	};
 
 	template<>
-	struct MsgTraits<WM_GETMINMAXINFO>
+	struct MsgTraits<WM_GETMINMAXINFO> : PreviewMsgTraits<WM_GETMINMAXINFO>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self, MINMAXINFO& info) { self.OnGetMinMaxInfo(info); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM, LPARAM lp) noexcept
@@ -208,7 +282,7 @@ namespace cw32
 	};
 
 	template<>
-	struct MsgTraits<WM_NCCALCSIZE>
+	struct MsgTraits<WM_NCCALCSIZE> : PreviewMsgTraits<WM_NCCALCSIZE>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self, BOOL valid, LPARAM data) { self.OnNcCalcSize(valid, data); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM wp, LPARAM lp) noexcept
@@ -219,7 +293,7 @@ namespace cw32
 	};
 
 	template<UINT Id>
-	struct KeyMsgTraits
+	struct KeyMsgTraits : PreviewMsgTraits<Id>
 	{
 		template<class Self> static constexpr bool CanHandle = Id == WM_CHAR
 			? (requires(Self& self, WCHAR ch, LPARAM lp) { self.OnChar(ch, lp); })
@@ -244,7 +318,7 @@ namespace cw32
 	template<> struct MsgTraits<WM_CHAR> : KeyMsgTraits<WM_CHAR> {};
 
 	template<>
-	struct MsgTraits<WM_MOUSEMOVE>
+	struct MsgTraits<WM_MOUSEMOVE> : PreviewMsgTraits<WM_MOUSEMOVE>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self, UINT keys, INT x, INT y) { self.OnMouseMove(keys, x, y); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM wp, LPARAM lp) noexcept
@@ -253,9 +327,20 @@ namespace cw32
 			else return MsgResult::Unhandled();
 		}
 	};
+	template<>
+	struct MsgTraits<WM_NCHITTEST> : PreviewMsgTraits<WM_NCHITTEST>
+	{
+		template<class Self> static constexpr bool CanHandle = requires(Self& self, INT x, INT y) { self.OnNcHitTest(x, y); };
+		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM, LPARAM lp) noexcept
+		{
+			if constexpr (CanHandle<Self>)
+				return detail::invoke_handler([&]() -> decltype(auto) { return self.OnNcHitTest(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)); });
+			else return MsgResult::Unhandled();
+		}
+	};
 
 	template<UINT Id>
-	struct ButtonMsgTraits
+	struct ButtonMsgTraits : PreviewMsgTraits<Id>
 	{
 		template<class Self> static constexpr bool CanHandle = Id == WM_LBUTTONDOWN
 			? requires(Self& self, UINT keys, INT x, INT y) { self.OnLButtonDown(keys, x, y); }
@@ -278,14 +363,14 @@ namespace cw32
 	template<> struct MsgTraits<WM_RBUTTONUP> : ButtonMsgTraits<WM_RBUTTONUP> {};
 
 	template<>
-	struct MsgTraits<WM_DESTROY>
+	struct MsgTraits<WM_DESTROY> : PreviewMsgTraits<WM_DESTROY>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self) { self.OnDestroy(); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM, LPARAM) noexcept
 			{ if constexpr (CanHandle<Self>) return detail::invoke_handler([&]() -> decltype(auto) { return self.OnDestroy(); }); else return MsgResult::Unhandled(); }
 	};
 	template<>
-	struct MsgTraits<WM_NCDESTROY>
+	struct MsgTraits<WM_NCDESTROY> : PreviewMsgTraits<WM_NCDESTROY>
 	{
 		template<class Self> static constexpr bool CanHandle = requires(Self& self) { self.OnNcDestroy(); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM, LPARAM) noexcept
@@ -293,7 +378,7 @@ namespace cw32
 	};
 
 	template<>
-	struct MsgTraits<WM_COMMAND>
+	struct MsgTraits<WM_COMMAND> : PreviewMsgTraits<WM_COMMAND>
 	{
 		template<class Self> static constexpr bool CanHandle = requires { typename Self::ChildCommandRoutes; } || requires { typename Self::ChildCodes; } || requires(Self& self, UINT id, UINT code, Wnd* child) { self.OnCommand(id, code, child); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM wp, LPARAM lp) noexcept
@@ -314,7 +399,7 @@ namespace cw32
 		}
 	};
 	template<>
-	struct MsgTraits<WM_NOTIFY>
+	struct MsgTraits<WM_NOTIFY> : PreviewMsgTraits<WM_NOTIFY>
 	{
 		template<class Self> static constexpr bool CanHandle = requires { typename Self::ChildCommandRoutes; } || requires { typename Self::ChildCodes; } || requires(Self& self, UINT id, NMHDR* hdr) { self.OnNotify(id, hdr); };
 		template<class Self> [[nodiscard]] static MsgResult Invoke(Self& self, Wnd*, WPARAM, LPARAM lp) noexcept
